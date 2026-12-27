@@ -36,16 +36,16 @@ def main():
         app.next_btn.invoke()
 
         # Page 2: address/longitude toggles and disabled state.
-        assert app.place_entry.cget("state")=="normal"
-        assert app.lon_entry.cget("state")=="disabled"
+        assert app.place_entry.instate(["!disabled"])
+        assert app.lon_entry.instate(["disabled"])
         app.place.set("경기도 화성시 향남읍")
         app.search_btn.invoke()
         assert len(app.hits)==1 and app.selection.current()==0
         app.mode.set("경도/위도")
-        assert app.place_entry.cget("state")=="disabled"
-        assert app.search_btn.cget("state")=="disabled"
-        assert app.selection.cget("state")=="disabled"
-        assert app.lon_entry.cget("state")=="normal"
+        assert app.place_entry.instate(["disabled"])
+        assert app.search_btn.instate(["disabled"])
+        assert app.selection.instate(["disabled"])
+        assert app.lon_entry.instate(["!disabled"])
         app.sex.set("남")
         app.lon.set("127.0")
         app.btn.invoke()
