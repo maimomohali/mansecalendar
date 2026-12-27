@@ -39,56 +39,90 @@ jobs:
           if ($LASTEXITCODE -or $result.kasi_verification.status -ne 'not_requested' -or
               $result.calculation_rule_version -ne 'true_solar_zi23_v1' -or
               $result.daewoon.periods.Count -ne 12) { throw 'Offline calculation failed.' }
+      - run: python -m tests.windows_privacy_flow
+      - name: Package a synthetic Store identity and verify its payload
+        shell: pwsh
+        run: |
+          $sdk = Join-Path $env:RUNNER_TEMP sdk.zip
+          $tools = Join-Path $env:RUNNER_TEMP sdk
+          $url = 'https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/10.0.28000.3231/microsoft.windows.sdk.buildtools.10.0.28000.3231.nupkg'
+          Invoke-WebRequest $url -OutFile $sdk
+          if ((Get-FileHash $sdk).Hash -ne '8A4264AE5B6294FBE74718F954FE276A5EE88C0DF2B2483A6E5F53CE2BE963D0') {
+            throw 'Windows SDK archive checksum mismatch.'
+          }
+          Expand-Archive -LiteralPath $sdk -DestinationPath $tools
+          $makeappx = Join-Path $tools 'bin\10.0.28000.0\x64\makeappx.exe'
+          python -m scripts.store_build --makeappx $makeappx --test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $pkg = @(Get-ChildItem -LiteralPath dist -File -Filter 'TEST-ONLY-*.msix')
+          if ($pkg.Count -ne 1) { throw 'Expected one test package.' }
+          $unpack = Join-Path $env:RUNNER_TEMP extracted
+          & $makeappx unpack /p $pkg[0].FullName /d $unpack | Out-Null
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $exe = Join-Path $unpack 'MomoManseCalendar.exe'
+          $app = Start-Process -FilePath $exe -WorkingDirectory $unpack -PassThru
+          try {
+            $timeout = [Diagnostics.Stopwatch]::StartNew()
+            do {
+              Start-Sleep -Milliseconds 250
+              $app.Refresh()
+              if ($app.HasExited -or $timeout.Elapsed.TotalSeconds -gt 45) { throw 'Startup failed.' }
+            } until ($app.MainWindowTitle -match '^모모의 만세력\s+v\d+\.\d+\.\d+$')
+            if (-not $app.CloseMainWindow() -or -not $app.WaitForExit(10000) -or $app.ExitCode) {
+              throw 'The extracted desktop GUI did not close cleanly.'
+            }
+            if (Test-Path -LiteralPath (Join-Path $unpack 'local_data')) { throw 'Unexpected user data.' }
+            Write-Output 'MSIX structural validation and unpacked GUI launch passed.'
+          } finally {
+            if (-not $app.HasExited) { $app.Kill() }
+          }
       - run: python -m scripts.windows_build
-      - name: Install, launch both shortcuts, uninstall and reinstall
+      - name: Check out the exact previous source for a local upgrade test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 31a67e8d6399438c536047603d6b51e1a7fda7de
+          path: previous-src
+          persist-credentials: false
+      - name: Rebuild the previous installer on this runner only
+        working-directory: previous-src
+        run: python -m scripts.windows_build
+      - name: Test installation, both shortcuts, removal, reinstallation and upgrade
         shell: pwsh
         run: |
           $msi = @(Get-ChildItem -LiteralPath dist -File -Filter *.msi)
           if ($msi.Count -ne 1) { throw 'Expected exactly one installer.' }
           ./tests/windows_install.ps1 -Msi $msi[0].FullName
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: windows-x64
-          path: dist/MomoManseCalendar-Setup-*.msi
-          if-no-files-found: error
-          retention-days: 7
 
-  publish-verified-0-5-0:
-    # Release only this branch tip after installing and testing its exact MSI.
-    needs: package
-    if: github.event_name == 'push' && github.repository == 'maimomohali/mansecalendar' && github.ref == 'refs/heads/windows/setup-0.5.0' && github.event.before == '6af4b8eefbe85b566bf69f31967b1610a8ce88a0'
+  retire-msi-assets:
+    if: github.event_name == 'push' && github.repository == 'maimomohali/mansecalendar' && github.ref == 'refs/heads/windows/setup-0.5.0' && github.event.before == '31a67e8d6399438c536047603d6b51e1a7fda7de'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 4
     permissions:
-      actions: read
       contents: write
+      actions: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: maimomohali/mansecalendar
     steps:
-      - name: Verify successful source and installation tests, then publish the tested artifact
+      - name: Retire the old MSI downloads while retaining the source tag
         shell: bash
         run: |
           set -euo pipefail
-          commit="$GITHUB_SHA"
-          gh run download "$GITHUB_RUN_ID" --name windows-x64 --dir verified
-          file=verified/MomoManseCalendar-Setup-0.5.0.msi
-          hash=$(sha256sum "$file" | cut -d' ' -f1)
-          test -n "$hash"
+          base="repos/$GH_REPO"
+          payload=$(gh api "$base/releases/499616776")
+          jq -e '.tag_name=="v0.5.0" and (.assets|length)==1 and (.assets[0] | .id==952563059 and .name=="MomoManseCalendar-Setup-0.5.0.msi" and .digest=="sha256:bf88c8338ee1be53b7108bf2ada52bf76f131dadc67c50fc263e052a6634841d")' <<< "$payload" >/dev/null
+          gh api --method DELETE "$base/releases/assets/952563059"
           cat > notes.md <<'END'
-          ## Windows 11 x64 설치
-          아래 Assets에서 **MomoManseCalendar-Setup-0.5.0.msi** 한 개를 내려받으세요. Python을 별도로 설치할 필요가 없습니다. 설치 후 바탕화면이나 시작 메뉴에서 **모모의 만세력**을 실행하세요.
+          이 버전은 과거 소스 보관용입니다. 설치 파일은 더 이상 GitHub에서 배포하지 않습니다. v0.5.0은 평문으로 기록을 저장합니다.
 
-          **게시자 코드 서명이 없는 설치판입니다.** [Windows 설치·보안 안내](https://github.com/maimomohali/mansecalendar/blob/v0.5.0/README.md#파일-확인과-보안-경고)에서 출처와 해시 확인 방법을 확인하세요. 경고를 무시하거나 보호 기능을 끄지 마세요. 위협 탐지, 차단, 해시 불일치 시 실행하지 마세요. [Windows 배포 구성품 및 이용 조건](https://github.com/maimomohali/mansecalendar/blob/v0.5.0/docs/WINDOWS_NOTICES.md)에 동의할 때만 설치하세요.
-
-          MSI SHA-256 `ASSET_HASH`
-
-          명식은 직접 저장한 경우에만 PC에 평문으로 남습니다. 앱을 제거해도 저장 기록은 지워지지 않습니다. 기존 소스판 기록을 자동 이전하지 않습니다.
-
-          ## 소스와 검증
-          아래 Source code (zip)을 받아 [소스 수정·빌드 가이드](https://github.com/maimomohali/mansecalendar/blob/v0.5.0/docs/WINDOWS_BUILD.md)에 따라 직접 만들어 볼 수 있습니다. 기존 소스판 CLI도 계속 사용할 수 있습니다.
-
-          [이 MSI의 빌드·무인 설치·두 바로가기 실행·제거·재설치 검사](https://github.com/maimomohali/mansecalendar/actions/runs/WINDOWS_BUILD_RUN)
+          [최신 Windows 소스 및 실행·빌드 안내](https://github.com/maimomohali/mansecalendar/tree/windows/setup-0.5.0)에서 Python 실행 방법과 직접 MSI를 만드는 절차를 확인하세요. [Microsoft Store](https://apps.microsoft.com/detail/9PBRNSV54F3S)에서의 설치는 인증 후 한국에 공개된 뒤 가능합니다.
           END
-          sed -i "s/ASSET_HASH/$hash/;s/WINDOWS_BUILD_RUN/$GITHUB_RUN_ID/" notes.md
-          gh release create v0.5.0 "$file" --target "$commit" --title "모모의 만세력 v0.5.0 · Windows 11 x64" --notes-file notes.md
+          gh release edit v0.5.0 --title '모모의 만세력 v0.5.0 · 이전 소스' --notes-file notes.md
+          retire_artifact() {
+            local artifact="$1" run="$2" checksum="$3"
+            gh api "$base/actions/artifacts/$artifact" | jq -e --arg digest "$checksum" --argjson id "$run" '.name=="windows-x64" and .digest==$digest and .workflow_run.id==$id and .workflow_run.head_branch=="windows/setup-0.5.0"' >/dev/null
+            gh api --method DELETE "$base/actions/artifacts/$artifact"
+          }
+          retire_artifact 17980152693 52119306717 sha256:4b48af9b65348b7100e98e7b18c0aed82e5a84b140cf5cc0fd32c184e6477cee
+          retire_artifact 17979854647 52119705168 sha256:dea40029923963c6f17c47dbd3f70b07ba22d72d4bb8fbdf4908e93e8c5dd58b
+          retire_artifact 17978276095 52114455069 sha256:1c08eaa23788c5ca0d6d3477cc32b2f30418c299f442e93949d81c9182e1d10b

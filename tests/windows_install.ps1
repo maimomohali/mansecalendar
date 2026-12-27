@@ -29,8 +29,8 @@ function Assert-AppAbsent {
     }
 }
 
-function Invoke-Installer([ValidateSet('/i', '/x')][string]$Operation) {
-    $arguments = @($Operation, ('"{0}"' -f $package.FullName), '/qn', '/norestart')
+function Invoke-Installer([ValidateSet('/i', '/x')][string]$Operation, [string]$Installer = $package.FullName) {
+    $arguments = @($Operation, ('"{0}"' -f $Installer), '/qn', '/norestart')
     $msiProcess = Start-Process -FilePath (Join-Path ([Environment]::SystemDirectory) 'msiexec.exe') -ArgumentList $arguments -WindowStyle Hidden -PassThru -Wait
     if ($msiProcess.ExitCode -ne 0) {
         throw "Windows Installer $Operation returned $($msiProcess.ExitCode)."
@@ -47,7 +47,13 @@ function Assert-Marker {
     }
 }
 
-function Test-Shortcut([string]$Link) {
+function Assert-AppVersion([string]$Expected) {
+    $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+    $version = '{0}.{1}.{2}.{3}' -f $info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart, $info.FilePrivatePart
+    if ($version -cne "$Expected.0") { throw "Expected EXE version $Expected.0, found $version." }
+}
+
+function Test-Shortcut([string]$Link, [string]$ExpectedVersion = '') {
     if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'The app executable is missing.' }
     # WScript.Shell can lose non-ANSI shortcut names on an English runner.
     $shell = New-Object -ComObject Shell.Application
@@ -78,9 +84,11 @@ function Test-Shortcut([string]$Link) {
             if ($app -and $app.MainWindowTitle -match '^모모의 만세력\s+v\d+\.\d+\.\d+$') {
                 # Hold a handle so ExitCode remains available after a quick close.
                 [void]$app.Handle
+                $wrongVersion = $ExpectedVersion -and -not $app.MainWindowTitle.EndsWith("v$ExpectedVersion")
                 if (-not $app.CloseMainWindow() -or -not $app.WaitForExit(15000) -or $app.ExitCode -ne 0) {
                     throw 'The home window failed to close cleanly.'
                 }
+                if ($wrongVersion) { throw 'Unexpected application version in the home window.' }
                 return
             }
         } while ($timer.Elapsed.TotalSeconds -lt 60)
@@ -95,9 +103,11 @@ function Test-Shortcut([string]$Link) {
 
 Assert-AppAbsent
 if (Test-Path -LiteralPath $folder) { throw 'Test requires a clean installation directory.' }
+$testUpgrade = $package.Name -ceq 'MomoManseCalendar-Setup-0.5.1.msi'
 foreach ($link in $links) {
     Invoke-Installer '/i'
     try {
+        if ($testUpgrade) { Assert-AppVersion '0.5.1' }
         if ($link -eq $links[0]) {
             if (Test-Path -LiteralPath $data) { throw 'Installer created local_data.' }
             Test-Shortcut $link
@@ -116,8 +126,45 @@ foreach ($link in $links) {
     Assert-Marker
 }
 
-# Only remove our own marker and empty directories. Unexpected leftovers fail the test.
-Remove-Item -LiteralPath $marker
-[IO.Directory]::Delete($data, $false)
-[IO.Directory]::Delete($folder, $false)
+function Remove-TestMarker {
+    # Remove only our marker and empty directories. Unexpected leftovers fail the test.
+    Assert-Marker
+    Remove-Item -LiteralPath $marker
+    [IO.Directory]::Delete($data, $false)
+    [IO.Directory]::Delete($folder, $false)
+}
+
+Remove-TestMarker
 Write-Output 'MSI install, desktop launch, uninstall, reinstall, Start menu launch and data preservation passed.'
+
+# This pair is pinned intentionally. A future target needs its own pinned baseline source.
+if ($testUpgrade) {
+    $previous = Join-Path $env:GITHUB_WORKSPACE 'previous-src\dist\MomoManseCalendar-Setup-0.5.0.msi'
+    if (-not (Test-Path -LiteralPath $previous -PathType Leaf)) { throw 'Missing locally built baseline.' }
+    Assert-AppAbsent
+    if (Test-Path -LiteralPath $folder) { throw 'Upgrade test requires a clean profile.' }
+    Invoke-Installer '/i' $previous
+    $active = $previous
+    try {
+        Assert-AppVersion '0.5.0'
+        Test-Shortcut $links[0] '0.5.0'
+        if (Test-Path -LiteralPath $data) { throw 'The baseline created local_data on first launch.' }
+        [void](New-Item -ItemType Directory -Path $data)
+        [IO.File]::WriteAllText($marker, $token)
+
+        # Install over v0.5.0 without first removing it.
+        Invoke-Installer '/i'
+        $active = $package.FullName
+        Assert-AppVersion '0.5.1'
+        Assert-Marker
+        foreach ($link in $links) {
+            Test-Shortcut $link '0.5.1'
+            Assert-Marker
+        }
+    } finally {
+        Invoke-Installer '/x' $active
+    }
+    Assert-AppAbsent
+    Remove-TestMarker
+    Write-Output 'Verified v0.5.0 to v0.5.1 upgrade, shortcut launches, data preservation and removal.'
+}

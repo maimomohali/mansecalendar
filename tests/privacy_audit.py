@@ -60,6 +60,7 @@ def main():
             assert app.save_btn.instate(["disabled"])
             assert path.is_file() and connections == [uri + "?mode=rwc"]
             original = path.read_bytes()
+            assert "합성 오프라인".encode() not in original and b"20240101" not in original
             original_table = app.natal.rows
             app.back_btn.invoke()
             app.name.set("합성 다른 별명")
@@ -113,7 +114,8 @@ def main():
                 root.update()
                 assert [list(row) for row in original_table] == app.natal.rows
                 assert original == path.read_bytes()
-                assert connections[1:] == [uri + "?mode=ro"] * 4
+                # Duplicate check, format check, home count, list, detail.
+                assert connections[1:] == [uri + "?mode=ro"] * 5
                 app.return_btn.invoke()
                 app.tree.selection_set(key)
                 root.update()

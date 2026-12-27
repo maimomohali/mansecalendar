@@ -7,7 +7,7 @@
 | astronomy-engine | 2.1.19, Don Cross | [MIT](https://github.com/cosinekitty/astronomy/blob/master/LICENSE) |
 | korean-lunar-calendar | 0.4.0, Jinil Lee | [MIT, 프로젝트](https://github.com/usingsky/korean_lunar_calendar_py) |
 | tzdata | 2026.6, Python tzdata maintainers | Apache-2.0 (배포 패키지 LICENSE), [프로젝트](https://github.com/python/tzdata), IANA TZDB 데이터 별도 public-domain notice |
-| Python / Tcl/Tk | 소스판은 사용자가 설치, Windows MSI에는 CPython 3.13.17과 Tcl/Tk 포함 | [Python 라이선스](https://docs.python.org/3/license.html), [Tcl/Tk 라이선스](https://www.tcl-lang.org/software/tcltk/license.html) |
+| Python / Tcl/Tk | 소스판은 사용자가 설치, 직접 빌드하는 MSI와 스토어용 MSIX에는 CPython 3.13.17과 Tcl/Tk 포함 | [Python 라이선스](https://docs.python.org/3/license.html), [Tcl/Tk 라이선스](https://www.tcl-lang.org/software/tcltk/license.html) |
 | GeoNames | KR.zip, 2026-12-27 snapshot | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [공식 데이터 제공 및 상업 사용 허용 안내](https://www.geonames.org/export/) |
 | KASI 음양력 정보 | data.go.kr 서비스 15012679 | [이용허락범위 제한 없음, 무료](https://www.data.go.kr/data/15012679/openapi.do). 개별 키, 이용 조건·트래픽 준수 |
 
@@ -26,11 +26,11 @@ Data sourced from [GeoNames](https://www.geonames.org/), licensed under [Creativ
 
 - `mansecalendar/momo.png`는 이 프로젝트용으로 OpenAI 이미지 생성 도구에 텍스트 설명만 입력해 만든 가상의 꼬마 도사입니다. 실물 사진, 외부 그림·로고, 사용자의 개인정보를 제공하지 않았습니다. 생성된 PNG를 배포 크기로 축소했으며 Tk가 같은 자산으로 창 아이콘을 만듭니다. 프로젝트가 허락할 수 있는 권리 범위에서 기존 MIT 조건으로 사용·수정·재배포할 수 있습니다. 생성물의 독점권이나 제3자 권리 부재를 보증하지 않습니다.
 - SQLite는 설치된 Python의 표준 `sqlite3` 모듈로 사용합니다. 이 버전의 소스판은 추가 런타임이나 바이너리를 배포하지 않습니다. 예시 화면은 임시 DB에 합성 명식만 넣어 캡처했습니다.
-- 개인의 `local_data` 평문 기록과 별도 키 파일은 공개 배포물이나 MIT 라이선스 대상에 포함되지 않습니다. GitHub에 공유하지 마세요. 앱 종료 후 저장 폴더 전체를 보호된 곳에 백업·복구하고, 목록에서 한 건씩 확인 후 삭제하세요. 외부 복사본은 별도 삭제가 필요합니다. [보관 및 복구 안내](README.md#내-pc에-저장하고-다시-열기)
+- v0.3.0의 `local_data` 평문 기록과 별도 키 파일은 공개 배포물이나 MIT 라이선스 대상에 포함되지 않습니다. GitHub에 공유하지 마세요. 앱 종료 후 저장 폴더 전체를 보호된 곳에 백업·복구하고, 목록에서 한 건씩 확인 후 삭제하세요. 외부 복사본은 별도 삭제가 필요합니다. [보관 및 복구 안내](README.md#내-pc에-저장하고-다시-열기)
 
 ## v0.3.2 개인정보 처리 범위
 
-앱은 주소 검색, 원국·대운 산출, 중복 확인, 명식 저장·검색·조회·삭제 시 명식을 외부로 전송하지 않습니다. 이름·별명 검색은 현재 목록에서 처리하며 검색어와 펼침 상태를 기록에 저장하지 않습니다. 생년월일·시각 가리기는 목록의 화면 노출을 줄입니다. 이름과 저장 일시는 표시되며 선택한 명식의 상세 조회에서는 출생 정보를 확인할 수 있습니다. GUI에서 직접 저장한 기록은 앱 폴더의 `local_data/saju_records.sqlite3`에 평문으로 남습니다. 공용 PC에서는 저장을 피하고 접근 권한을 확인하세요.
+앱은 주소 검색, 원국·대운 산출, 중복 확인, 명식 저장·검색·조회·삭제 시 명식을 외부로 전송하지 않습니다. 이름·별명 검색은 현재 목록에서 처리하며 검색어와 펼침 상태를 기록에 저장하지 않습니다. 생년월일·시각 가리기는 목록의 화면 노출을 줄입니다. 이름과 저장 일시는 표시되며 선택한 명식의 상세 조회에서는 출생 정보를 확인할 수 있습니다. v0.3.2에서 직접 저장한 기록은 앱 폴더의 `local_data/saju_records.sqlite3`에 평문으로 남습니다. 공용 PC에서는 저장을 피하고 접근 권한을 확인하세요.
 
 GUI에서 KASI 비교를 선택한 경우 공공데이터포털 API에 인증키와 비교 대상 양력 날짜(최대 두 날짜)를 보냅니다. 이름·별명, 출생시각, 주소·좌표, 성별 및 명식 결과는 보내지 않습니다. CLI는 기본 `auto`에서 키가 있으면 비교하며 `--verify off`로 끌 수 있습니다.
 
@@ -51,4 +51,12 @@ GUI에서 KASI 비교를 선택한 경우 공공데이터포털 API에 인증키
 - [Windows 구성품과 권리 고지](https://github.com/maimomohali/mansecalendar/blob/windows/setup-0.5.0/docs/WINDOWS_NOTICES.md)는 설치 폴더의 `WINDOWS_NOTICES.md`에서도 읽을 수 있습니다. `LICENSE`, 이 문서 및 `licenses/`의 원문 사본을 함께 유지하세요.
 - 첫 화면의 동자 PNG를 그대로 사용해 16~256픽셀의 아이콘을 만들었습니다. 앱과 설치 프로그램의 아이콘에 같은 그림을 씁니다. 새 글꼴이나 외부 아이콘을 포함하지 않습니다.
 - Python 배포본 안의 Microsoft 구성 요소는 Windows용 별도 사용 조건을 따릅니다. 설치 전에 조건을 확인하세요. 앱 코드의 MIT 및 GeoNames의 CC BY 4.0을 다른 구성품에 일괄 적용하지 않습니다.
-- 이 설치판은 게시자가 코드 서명하지 않았습니다. 공개 소스와 배포 절차, 파일 확인 방법은 [프로젝트](https://github.com/maimomohali/mansecalendar)에서 제공합니다. 개인 기록이나 인증키를 설치 파일에 넣지 않습니다.
+- 당시 설치판은 게시자 코드 서명이 없었으며 v0.5.0 MSI는 GitHub에서 제거했습니다. 개인 기록이나 인증키를 설치 파일에 넣지 않습니다.
+
+## v0.5.1 Windows 계정별 기록 보호
+
+GitHub에서는 [소스 코드와 배치 파일](https://github.com/maimomohali/mansecalendar/tree/windows/setup-0.5.0), [Python 실행 환경 안내](https://github.com/maimomohali/mansecalendar/blob/windows/setup-0.5.0/docs/PYTHON_SETUP.md), [직접 빌드하는 방법](https://github.com/maimomohali/mansecalendar/blob/windows/setup-0.5.0/docs/WINDOWS_BUILD.md)을 제공합니다. 완성된 EXE·MSI·MSIX 파일은 GitHub에서 배포하지 않습니다.
+
+- Windows용 MSI·MSIX와 소스판 GUI는 Microsoft의 [Windows 데이터 보호 API(DPAPI)](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)를 호출합니다. 운영체제가 제공하는 기능이며 앱에 별도 암호화 라이브러리를 추가하지 않습니다. 명식 계산 엔진과 명령줄 도구는 이 기록 보호 기능을 사용하지 않습니다.
+- 이름과 저장 일시 등 각 명식의 내용을 현재 Windows 사용자 계정으로 암호화합니다. 내부 식별자와 손상 확인용 값 등 일부 관리 정보는 평문으로 남습니다. v0.5.0 MSI와 이전 소스판의 평문 기록은 사용자가 **기존 기록 암호화**에 동의하기 전까지 읽기 전용입니다. 변환해도 외부 사본은 원래 상태로 남습니다.
+- 암호화 여부와 관계없이 실제 명식, 기록 DB·보조 파일, 백업과 인증키는 공개 배포물에 포함하지 않습니다. [개인정보 처리방침](https://github.com/maimomohali/mansecalendar/blob/windows/setup-0.5.0/docs/PRIVACY.md)과 [Windows 구성품 고지](https://github.com/maimomohali/mansecalendar/blob/windows/setup-0.5.0/docs/WINDOWS_NOTICES.md)를 참조하세요.

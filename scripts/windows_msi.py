@@ -134,7 +134,7 @@ def _dialogs(db):
         ("Heading", "Malgun Gothic", 13, None, 1),
     ])
     title = "[ProductName] [ProductVersion]"
-    keep = "직접 저장한 명식은 암호화되지 않은 평문이며 앱을 제거한 뒤에도 PC에 남습니다."
+    keep = "새 명식은 현재 Windows 계정으로 암호화합니다. 앱 제거 후에도 기록이 남습니다. 기존 평문 기록은 앱에서 직접 변환하세요."
 
     def prompt(dialog, height, label):
         box = m.Dialog(db, dialog, 50, 50, 360, height, 3, title, "Cancel", "Cancel", "Cancel")
