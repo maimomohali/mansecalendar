@@ -1,0 +1,20 @@
+# AI/자동화 연동 가이드
+
+별도 비공개 상담 시스템의 프로그램에서 이 공개 CLI를 subprocess로 호출할 수 있습니다. 소스에 개인 데이터·상담 지침·키를 추가하지 마세요. 고객 대상 운영 전에 별도 적법성·개인정보 보호·상담 품질 검증이 필요합니다.
+
+## 계산 요청 예시
+```powershell
+.\.venv\Scripts\python.exe -m mansecalendar --date 2000-01-01 --time 12:00 --calendar solar --sex male --longitude 127 --solar-time true --day-boundary midnight --verify required
+```
+경도/정확한 시각이 없거나 날짜/음력/윤달·DST 정보가 애매하면 요청자에게 확인하고 입력을 정규화하세요. 확인하지 못한 자료로 임의 산출하지 마세요. 실제 고객 정보에는 가능하면 `--verify off`를 사용하고 공공 API 검증은 합성 표본으로 수행하세요.
+
+## 결과 처리
+- stdout은 UTF-8 JSON (`schema_version=1.0`). stderr는 입력 오류. 프로그램은 결과를 디스크에 자동 저장하지 않습니다.
+- `pillars`: year/month/day/hour 각 한자·한글 및 인덱스.
+- `daewoon`: 방향, 환산 시작 만 나이, 기준 절입 UTC, periods.
+- 시간 보정의 중간 결과, 당시 UTC 오프셋, 균시차와 warnings를 확인합니다.
+- KASI 상태 `matched|mismatch|error|no_key|not_requested`. 3은 확정 금지입니다. 0이어도 `auto` 에서는 검증 실패 가능. 명식의 계산 규칙 전반을 KASI가 보증하는 것은 아닙니다.
+- 개인정보 없는 입력으로 실제 CLI를 실행해 JSON 파싱을 테스트한 후 활용하세요. 확인되지 않은 결과는 명리 통변에 넘기지 말고 사람이 확인하도록 처리하세요.
+
+## 새로운 AI 에이전트용 프롬프트
+"mansecalendar README와 AGENTS.md를 먼저 읽고, 사용자에게 확인된 출생일/시간, 양음력·윤달, 전통 대운 순역 기준, 경도를 CLI로 전달하세요. 출생지 중복과 역사적 시각을 추정하지 마세요. 결과 JSON의 오류 코드, 검증 상태 및 경고를 확인하세요. 원국·대운은 그대로 반환하고 해석·외부 연락·고객 기록 저장은 별도 명시된 업무에서만 수행하세요. 인증키는 지정된 Documents 파일 경로를 프로그램이 읽게 하고 절대 키 값이나 상담 기록을 출력 또는 커밋하지 마세요."
