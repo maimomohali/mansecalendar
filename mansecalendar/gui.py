@@ -5,26 +5,23 @@ from tkinter import ttk, messagebox
 from concurrent.futures import ThreadPoolExecutor
 from .engine import calculate,from_input,localize,AmbiguousTimeError
 from .places import search
+from .chart import Chart
+from .classification import tables, luck_title
 from .verification import verify
 
 def report(r):
     p=r["pillars"]
-    lines=["시주\t일주\t월주\t연주",
-           "\t".join(p[k]["hanja"] for k in ("hour","day","month","year")),
-           "\t".join(p[k]["korean"] for k in ("hour","day","month","year")),
-           "",f"입력 시각: {r['civil_birth']}",f"보정된 만세력 기준 시각(진태양시): {r['true_solar_time'][:19].replace(chr(84),chr(32))}",
+    lines=["원국  ·  " + "   ".join(p[k]["hanja"] for k in ("hour", "day", "month", "year")),
+           "대운  ·  " + "   ".join(d["hanja"] for d in r["daewoon"]["periods"]),
+           f"입력 시각: {r['civil_birth']}",f"보정된 만세력 기준 시각(진태양시): {r['true_solar_time'][:19].replace(chr(84),chr(32))}",
            f"평태양시: {r['mean_solar_time'][:19]}",
            "일주 교체: 진태양시 23:00부터 다음 일주",
            f"시계시간 대비 경도·표준시 보정: {r['longitude_clock_correction_minutes']:+.2f}분 / 총 보정: {r['total_clock_correction_minutes']:+.2f}분",
            f"UTC 차이: {r['utc_offset_minutes']:.0f}분 / 당시 서머타임: {r['dst_minutes']:.0f}분",
            f"균시차: {r['equation_of_time_minutes']:.2f}분",
-           f"경도: {r['longitude_east']:.5f}°E", "",
-           f"대운: {'순행' if r['daewoon']['direction']=='forward' else '역행'}",
-           f"기산 만 나이(환산): {r['daewoon']['start_age_years']:.3f}세",
-           "대운\t시작 만 나이\t예상 시작일(근사)"]
-    if r.get("place"): lines.insert(10,"출생지 대표점: "+r["place"]["name"]+" (GeoNames, CC BY 4.0)")
-    for d in r["daewoon"]["periods"]:
-        lines.append(f"{d['hanja']} ({d['korean']})\t{d['start_age_years']:.3f}세\t{d['start_civil_approx']}")
+           f"경도: {r['longitude_east']:.5f}°E"]
+    if r.get("place"):
+        lines.append("출생지 대표점: "+r["place"]["name"]+" (GeoNames, CC BY 4.0)")
     v=r["kasi_verification"]
     lines.extend(["", "KASI 음양력·일진 비교: "+("인증키 만료" if v["status"]=="expired" else v["status"]),v.get("reason",""), *r["warnings"],
                   "명리학의 전통 계산 규칙이며 미래 예측의 과학적 검증을 뜻하지 않습니다."])
@@ -133,8 +130,12 @@ class App:
         root.geometry(f"{min(self.width+90, sw)}x{min(round(720*unit), sh)}")
         root.protocol("WM_DELETE_WINDOW", self.close)
 
-    def layout(self, event):
+    def layout(self, event=None):
         width, height = self.view.winfo_width(), self.view.winfo_height()
+        outer = self.p2.master
+        expanded = self.page == 2 and getattr(self, "luck", None) is not None
+        target = max(outer.winfo_reqwidth(), min(width, self.width*2)) if expanded else 0
+        self.view.itemconfigure(self.window, width=target)
         left, _, right, h = self.view.bbox(self.window)
         w = right - left
         self.view.coords(self.window, max(0, (width-w)//2), 0)
@@ -154,7 +155,7 @@ class App:
 
     def reveal(self, event):
         widget = event.widget
-        if widget.winfo_toplevel() != self.root or isinstance(widget, (tk.Tk, tk.Frame, tk.Canvas, ttk.Frame)):
+        if widget.winfo_toplevel() != self.root or widget == self.view or isinstance(widget, (tk.Tk, tk.Frame, ttk.Frame)):
             return
         for axis in ("x", "y"):
             size = "width" if axis == "x" else "height"
@@ -262,27 +263,48 @@ class App:
         result = ttk.Label(output, textvariable=self.corrected, font=(self.family, 13, "bold"),
                                 foreground=TEAL, wraplength=self.width-40)
         result.pack(anchor="w", pady=(0, 8))
-        self.output = tk.Text(output, font=self.font, wrap="word", height=14, width=1,
-                              background=PAPER, foreground=INK, relief="flat", spacing3=4,
-                              tabs=tuple(round(self.width*i/5) for i in (1, 2, 3)))
-        self.output.tag_configure("heading", font=self.bold, foreground=TEAL)
-        self.output.tag_configure("pillars", font=(self.family, 16, "bold"))
+        self.charts = ttk.Frame(output)
+        self.charts.pack(fill="x")
+        self.output = tk.Text(output, font=self.font, wrap="word", height=10, width=1,
+                              background=PAPER, foreground=INK, relief="flat", spacing3=4)
         scroll = ttk.Scrollbar(output, command=self.output.yview)
         self.output.configure(yscrollcommand=scroll.set, state="disabled")
         scroll.pack(side="right", fill="y")
         self.output.pack(side="left", fill="both", expand=True)
 
-    def render(self, text=""):
+    def add_chart(self, title, rows):
+        bar = ttk.Frame(self.charts)
+        bar.pack(fill="x", pady=(6, 5))
+        ttk.Label(bar, text=title, foreground=INK, font=(self.family, 13, "bold")).pack(side="left")
+        chart = Chart(self.charts, self.family, rows)
+        chart.pack(fill="x")
+        button = ttk.Button(bar, text="표 복사", command=lambda: chart.copy(button))
+        button.pack(side="right")
+        return chart
+
+    def render(self, result=None):
+        for child in self.charts.winfo_children():
+            child.destroy()
+        self.natal = self.luck = None
         self.output.configure(state="normal")
         self.output.delete("1.0", "end")
-        self.output.insert("1.0", text)
-        self.output.tag_add("heading", "1.0", "1.end")
-        self.output.tag_add("pillars", "2.0", "2.end")
-        start = self.output.search("대운:", "1.0")
-        if start:
-            self.output.tag_add("heading", start, f"{start} lineend")
+        if result:
+            warnings = result["warnings"]
+            if warnings:
+                ttk.Label(self.charts, text="\n".join(warnings), foreground="#923221",
+                          wraplength=self.width-40).pack(anchor="w")
+            natal, luck = tables(result)
+            self.natal = self.add_chart("원국", natal)
+            ttk.Label(self.charts, text="지장간은 여기 · 중기 · 정기 순입니다. 지지 십성은 정기 기준이며 12운성은 일간 기준입니다.",
+                      font=(self.family, 10), foreground=MUTED, wraplength=self.width-40).pack(anchor="w", pady=5)
+            self.luck = self.add_chart(luck_title(result["daewoon"]), luck)
+            ttk.Label(self.charts, text="시작 만 나이는 소수점 아래를 버립니다. 시작 연도는 근사치입니다.",
+                      font=(self.family, 10), foreground=MUTED, wraplength=self.width-40).pack(anchor="w", pady=5)
+            ttk.Separator(self.charts).pack(fill="x", pady=10)
+            self.output.insert("1.0", report(result))
         self.output.configure(state="disabled")
         self.output.yview_moveto(0)
+        self.layout()
 
     def toggle_leap(self, *_):
         self.leap.set("")
@@ -317,6 +339,7 @@ class App:
         self.view.yview_moveto(0)
         self.view.xview_moveto(0)
         self.page=n
+        self.layout()
         self.p1.pack_forget()
         self.p2.pack_forget()
         if n==1:
@@ -416,7 +439,7 @@ class App:
                 r=f.result()
                 corrected=r["true_solar_time"][:19].replace("T"," ")
                 self.corrected.set(f"진태양시   {corrected}   (총 보정 {r['total_clock_correction_minutes']:+.2f}분)")
-                self.render(report(r))
+                self.render(r)
                 self.root.update_idletasks()
                 # Keep the time and the first lines visible even on a short display.
                 top = self.output.master.winfo_y() + self.p2.winfo_y()

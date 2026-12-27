@@ -2,6 +2,7 @@
 import time
 import tkinter as tk
 from mansecalendar.gui import App
+from mansecalendar.chart import COLORS
 from mansecalendar.__main__ import main as launch
 from mansecalendar.verification import EXPIRED_REASON
 from unittest.mock import patch
@@ -114,6 +115,39 @@ def main():
         assert "庚午" in app.output.get("1.0","end")
         assert "진태양시" in app.corrected.get()
         assert "23:00" in app.output.get("1.0","end")
+        root.update()
+        natal, luck = app.natal, app.luck
+        assert natal.cells["천간", 1].cget("bg") == COLORS["목"][0]
+        assert natal.cells["지지", 1].cget("bg") == COLORS["수"][0]
+        assert natal.cells["천간", 1].winfo_children()[0].cget("text") == "甲"
+        assert natal.cells["지지", 1].winfo_children()[0].cget("text") == "子"
+        assert luck.cells["만 나이(세)", 0].cget("text") == "8"
+        assert luck.cells["시작년(경)", 0].cget("text") == "2032"
+        for table in (natal, luck):
+            for (label, index), cell in table.cells.items():
+                assert cell.winfo_rooty() == table.headings[label].winfo_rooty(), label
+                assert cell.winfo_rootx() == table.cells["천간", index].winfo_rootx()
+            assert table.cells["천간", 0].winfo_rooty() < table.cells["지지", 0].winfo_rooty()
+        # Force a narrow viewport even on runners with tiny fallback fonts.
+        root.minsize(360, 400)
+        root.geometry("400x480")
+        luck.pack_configure(fill="none", ipadx=100)
+        root.update()
+        assert luck.view.xview()[1] < 1
+        left = luck.headings["천간"].winfo_rootx()
+        luck.view.xview_moveto(1)
+        root.update()
+        assert luck.view.xview()[0] > 0 and luck.view.xview()[1] == 1
+        assert luck.headings["천간"].winfo_rootx() == left
+        assert luck.cells["만 나이(세)", 11].winfo_rootx() == luck.cells["시작년(경)", 11].winfo_rootx()
+        # Check the copy callback without touching the system clipboard.
+        with patch.object(luck, "clipboard_clear"), patch.object(luck, "clipboard_append") as copy:
+            copy_button = [w for w in app.charts.winfo_children()
+                           for w in w.winfo_children() if w.winfo_class() == "TButton"][-1]
+            copy_button.invoke()
+            copy.assert_called_once()
+            assert copy.call_args.args[0].splitlines()[0].endswith("\t118")
+        print("GUI chart colors, alignment, horizontal scrolling and copy passed")
         print("GUI wizard, coordinate toggle and corrected-time output passed")
 
         # Expired key remains a non-blocking warning in the displayed result.

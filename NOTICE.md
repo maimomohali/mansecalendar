@@ -18,3 +18,6 @@ Data sourced from [GeoNames](https://www.geonames.org/), licensed under [Creativ
 - 설치된 휠의 라이선스와 버전을 확인했습니다. 현재 외부 실행 의존성 세 패키지의 라이선스 사본은 `licenses/`에 보관합니다. Python/Tk 자체 또는 실행 바이너리는 배포하지 않습니다. 향후 EXE·설치 프로그램은 별도 라이선스/보안 검토가 필요합니다.
 - KASI 자료의 절입/음양력 사실값 일부만 검증용 숫자로 사용했으며 교재·보고서·영상·상업적 이용이 제한된 원문/이미지 등은 포함하지 않습니다.
 - [대한민국 저작권법](https://www.law.go.kr/LSW/lsInfoP.do?lsId=000798), [Codex 리뷰 지침](https://developers.openai.com/blog/custom-code-review-rules-for-codex). 적법성에 대한 최종 법률 보증은 아닙니다.
+
+## v0.2.2 분류와 화면
+십성·지장간·12운성은 전통 분류 관계를 직접 구현했습니다. 비교 문헌과 채택한 기준은 [검증 기록](docs/VALIDATION.md#classification)에 표시했습니다. 참고 자료의 문장·표 디자인·코드·이미지 또는 별도 데이터 파일은 포함하지 않습니다. 새 화면 예시는 자체 Tk 프로그램에 합성 입력을 사용해 캡처했으며 글꼴 파일을 배포하지 않습니다. 주소 검색의 GeoNames 표시는 위 고지를 따릅니다.
