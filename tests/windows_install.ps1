@@ -51,9 +51,22 @@ function Test-Shortcut([string]$Link) {
     if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'The app executable is missing.' }
     $shell = New-Object -ComObject WScript.Shell
     foreach ($path in $links) {
-        if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or
-            $shell.CreateShortcut($path).TargetPath -ine $exe) {
-            throw 'Missing shortcut or unexpected shortcut target.'
+        $location = if ($path -eq $links[0]) { 'Desktop' } else { 'Start menu' }
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+            # Inspect only links to this test app. Do not print machine paths.
+            $candidates = @(Get-ChildItem -LiteralPath (Split-Path $path) -Filter *.lnk |
+                Where-Object { $shell.CreateShortcut($_.FullName).TargetPath -ieq $exe })
+            foreach ($candidate in $candidates) {
+                $codes = [int[]][char[]]$candidate.BaseName
+                Write-Output "$location app link character codes: $codes"
+            }
+            throw "$location shortcut is missing. App links found: $($candidates.Count)"
+        }
+        $target = $shell.CreateShortcut($path).TargetPath
+        if ($target -ine $exe) {
+            $valid = Test-Path -LiteralPath $target -PathType Leaf
+            $sameName = [IO.Path]::GetFileName($target) -ieq [IO.Path]::GetFileName($exe)
+            throw "$location shortcut target differs. Target present: $valid. Name matches: $sameName."
         }
     }
 
