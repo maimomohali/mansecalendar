@@ -2,6 +2,7 @@
 import time
 import tkinter as tk
 from mansecalendar.gui import App
+from mansecalendar.__main__ import main as launch
 from mansecalendar.verification import EXPIRED_REASON
 from unittest.mock import patch
 
@@ -14,13 +15,73 @@ def wait_for(root, predicate, timeout=10):
     raise RuntimeError("GUI did not produce expected result")
 
 def main():
-    root=tk.Tk()
-    root.withdraw()
-    app=App(root)
+    # Use the same --gui path as run_gui.bat. Pump Tk events in wait_for.
+    instances = []
+    with patch("mansecalendar.gui.App", side_effect=lambda root: instances.append(App(root))), patch.object(tk.Tk, "mainloop"):
+        assert launch(["--gui"]) == 0
+    app, = instances
+    root = app.root
+    root.update()
     try:
         # Page 1: input validation, 24-hour shorthand, Next/Back.
         assert app.page==1 and app.p1.winfo_manager()=="pack"
         assert app.p2.winfo_manager()==""
+        app.time_entry.insert(0, "0505")
+        app.cal.set("음력")
+        app.date_entry.insert(0, "20230201")
+        assert not app.leap.get()
+        with patch("mansecalendar.gui.messagebox.showerror") as alert:
+            app.next_btn.invoke()
+            assert alert.called and app.page == 1
+        app.regular_btn.invoke()
+        assert str(app._birth()[0]) == "2023-02-20 05:05:00"
+        app.leap_btn.invoke()
+        assert str(app._birth()[0]) == "2023-03-22 05:05:00"
+        app.next_btn.invoke()
+        app.sex.set("여")
+        app.place.set("경기도 화성시 향남읍")
+        app.search_btn.invoke()
+        app.btn.invoke()
+        wait_for(root, lambda: not app.busy)
+        assert "2023-03-22" in app.output.get("1.0", "end")
+        assert "대운" in app.output.get("1.0", "end")
+        app.back_btn.invoke()
+        app.date_entry.delete(7)
+        assert not app.leap.get() and app.leap_btn.instate(["disabled"])
+        app.date_entry.insert(7, "2")
+        assert not app.leap.get() and app.leap_btn.instate(["!disabled"])
+        for date, valid, disabled, label in (
+            ("20230230", app.regular_btn, app.leap_btn, "평달"),
+            ("19550330", app.leap_btn, app.regular_btn, "윤달"),
+        ):
+            app.date.set(date)
+            disabled.invoke()
+            assert not app.leap.get() and label in app.hint.get()
+            valid.invoke()
+            assert app.leap.get() == label
+            app._birth()
+        app.date.set("20230231")
+        with patch("mansecalendar.gui.messagebox.showerror") as alert:
+            app.next_btn.invoke()
+            assert alert.called and app.page == 1 and app.date.get() == "20230231"
+        app.date.set("20230301")
+        assert app.leap.get() == "평달" and app.leap_btn.instate(["disabled"])
+        app.date.set("20230201")
+        app.leap_btn.invoke()
+        app.cal.set("양력")
+        assert not app.leap.get() and app.leap_btn.instate(["disabled"])
+        app.cal.set("음력")
+        assert not app.leap.get()
+        app.cal.set("양력")
+        app.date.set("20230229")
+        with patch("mansecalendar.gui.messagebox.showerror") as alert:
+            app.next_btn.invoke()
+            assert alert.called and app.page == 1
+        app.date.set("20240229")
+        app.next_btn.invoke()
+        assert app.page == 2
+        app.back_btn.invoke()
+        print("GUI calendar choices and leap-year validation passed")
         app.date.set("20240101")
         app.time.set("2460")
         with patch("mansecalendar.gui.messagebox.showerror") as alert:
