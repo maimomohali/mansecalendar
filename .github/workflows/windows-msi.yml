@@ -39,6 +39,14 @@ jobs:
           if ($LASTEXITCODE -or $result.kasi_verification.status -ne 'not_requested' -or
               $result.calculation_rule_version -ne 'true_solar_zi23_v1' -or
               $result.daewoon.periods.Count -ne 12) { throw 'Offline calculation failed.' }
+      - name: Verify the Python environment batch in its own fresh virtual environment
+        shell: cmd
+        run: |
+          call install_python_env.bat --no-pause
+          if errorlevel 1 exit /b 1
+          .venv\Scripts\python.exe -B -m pip check
+          if errorlevel 1 exit /b 1
+          .venv\Scripts\python.exe -B -m tests.windows_privacy_flow
       - run: python -m tests.windows_privacy_flow
       - name: Package a synthetic Store identity and verify its payload
         shell: pwsh
@@ -92,37 +100,3 @@ jobs:
           $msi = @(Get-ChildItem -LiteralPath dist -File -Filter *.msi)
           if ($msi.Count -ne 1) { throw 'Expected exactly one installer.' }
           ./tests/windows_install.ps1 -Msi $msi[0].FullName
-
-  retire-msi-assets:
-    if: github.event_name == 'push' && github.repository == 'maimomohali/mansecalendar' && github.ref == 'refs/heads/windows/setup-0.5.0' && github.event.before == '31a67e8d6399438c536047603d6b51e1a7fda7de'
-    runs-on: ubuntu-latest
-    timeout-minutes: 4
-    permissions:
-      contents: write
-      actions: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: maimomohali/mansecalendar
-    steps:
-      - name: Retire the old MSI downloads while retaining the source tag
-        shell: bash
-        run: |
-          set -euo pipefail
-          base="repos/$GH_REPO"
-          payload=$(gh api "$base/releases/499616776")
-          jq -e '.tag_name=="v0.5.0" and (.assets|length)==1 and (.assets[0] | .id==952563059 and .name=="MomoManseCalendar-Setup-0.5.0.msi" and .digest=="sha256:bf88c8338ee1be53b7108bf2ada52bf76f131dadc67c50fc263e052a6634841d")' <<< "$payload" >/dev/null
-          gh api --method DELETE "$base/releases/assets/952563059"
-          cat > notes.md <<'END'
-          이 버전은 과거 소스 보관용입니다. 설치 파일은 더 이상 GitHub에서 배포하지 않습니다. v0.5.0은 평문으로 기록을 저장합니다.
-
-          [최신 Windows 소스 및 실행·빌드 안내](https://github.com/maimomohali/mansecalendar/tree/windows/setup-0.5.0)에서 Python 실행 방법과 직접 MSI를 만드는 절차를 확인하세요. [Microsoft Store](https://apps.microsoft.com/detail/9PBRNSV54F3S)에서의 설치는 인증 후 한국에 공개된 뒤 가능합니다.
-          END
-          gh release edit v0.5.0 --title '모모의 만세력 v0.5.0 · 이전 소스' --notes-file notes.md
-          retire_artifact() {
-            local artifact="$1" run="$2" checksum="$3"
-            gh api "$base/actions/artifacts/$artifact" | jq -e --arg digest "$checksum" --argjson id "$run" '.name=="windows-x64" and .digest==$digest and .workflow_run.id==$id and .workflow_run.head_branch=="windows/setup-0.5.0"' >/dev/null
-            gh api --method DELETE "$base/actions/artifacts/$artifact"
-          }
-          retire_artifact 17980152693 52119306717 sha256:4b48af9b65348b7100e98e7b18c0aed82e5a84b140cf5cc0fd32c184e6477cee
-          retire_artifact 17979854647 52119705168 sha256:dea40029923963c6f17c47dbd3f70b07ba22d72d4bb8fbdf4908e93e8c5dd58b
-          retire_artifact 17978276095 52114455069 sha256:1c08eaa23788c5ca0d6d3477cc32b2f30418c299f442e93949d81c9182e1d10b
