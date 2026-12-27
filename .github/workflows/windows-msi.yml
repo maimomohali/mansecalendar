@@ -54,8 +54,9 @@ jobs:
           retention-days: 7
 
   publish-verified-0-5-0:
-    # One release, pinned to the already tested commit and the exact MSI bytes.
-    if: github.event_name == 'push' && github.repository == 'maimomohali/mansecalendar' && github.ref == 'refs/heads/windows/setup-0.5.0' && github.event.before == 'bd6c48950c6ea515477c89fa6e8a1237e824ea04'
+    # Release only this branch tip after installing and testing its exact MSI.
+    needs: package
+    if: github.event_name == 'push' && github.repository == 'maimomohali/mansecalendar' && github.ref == 'refs/heads/windows/setup-0.5.0' && github.event.before == '6af4b8eefbe85b566bf69f31967b1610a8ce88a0'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -69,26 +70,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          commit=bd6c48950c6ea515477c89fa6e8a1237e824ea04
-          for run in 52114455099 52114455069; do
-            test "$(gh run view "$run" --json headSha,conclusion --jq '.headSha + ":" + .conclusion')" = "$commit:success"
-          done
-          gh run download 52114455069 --name windows-x64 --dir verified
+          commit="$GITHUB_SHA"
+          gh run download "$GITHUB_RUN_ID" --name windows-x64 --dir verified
           file=verified/MomoManseCalendar-Setup-0.5.0.msi
-          echo "6f6f3dcd2de2fbc2c937d829532f1e15b52e4ec39b95f63de28dcb0ac71007bc  $file" | sha256sum --check
+          hash=$(sha256sum "$file" | cut -d' ' -f1)
+          test -n "$hash"
           cat > notes.md <<'END'
           ## Windows 11 x64 설치
           아래 Assets에서 **MomoManseCalendar-Setup-0.5.0.msi** 한 개를 내려받으세요. Python을 별도로 설치할 필요가 없습니다. 설치 후 바탕화면이나 시작 메뉴에서 **모모의 만세력**을 실행하세요.
 
           **게시자 코드 서명이 없는 설치판입니다.** [Windows 설치·보안 안내](https://github.com/maimomohali/mansecalendar/blob/v0.5.0/README.md#파일-확인과-보안-경고)에서 출처와 해시 확인 방법을 확인하세요. 경고를 무시하거나 보호 기능을 끄지 마세요. 위협 탐지, 차단, 해시 불일치 시 실행하지 마세요. [Windows 배포 구성품 및 이용 조건](https://github.com/maimomohali/mansecalendar/blob/v0.5.0/docs/WINDOWS_NOTICES.md)에 동의할 때만 설치하세요.
 
-          MSI SHA-256 `6f6f3dcd2de2fbc2c937d829532f1e15b52e4ec39b95f63de28dcb0ac71007bc`
+          MSI SHA-256 `ASSET_HASH`
 
           명식은 직접 저장한 경우에만 PC에 평문으로 남습니다. 앱을 제거해도 저장 기록은 지워지지 않습니다. 기존 소스판 기록을 자동 이전하지 않습니다.
 
           ## 소스와 검증
           아래 Source code (zip)을 받아 [소스 수정·빌드 가이드](https://github.com/maimomohali/mansecalendar/blob/v0.5.0/docs/WINDOWS_BUILD.md)에 따라 직접 만들어 볼 수 있습니다. 기존 소스판 CLI도 계속 사용할 수 있습니다.
 
-          [Windows 회귀 검사](https://github.com/maimomohali/mansecalendar/actions/runs/52114455099) · [이 MSI의 빌드·무인 설치·두 바로가기 실행·제거·재설치 검사](https://github.com/maimomohali/mansecalendar/actions/runs/52114455069)
+          [이 MSI의 빌드·무인 설치·두 바로가기 실행·제거·재설치 검사](https://github.com/maimomohali/mansecalendar/actions/runs/WINDOWS_BUILD_RUN)
           END
+          sed -i "s/ASSET_HASH/$hash/;s/WINDOWS_BUILD_RUN/$GITHUB_RUN_ID/" notes.md
           gh release create v0.5.0 "$file" --target "$commit" --title "모모의 만세력 v0.5.0 · Windows 11 x64" --notes-file notes.md
