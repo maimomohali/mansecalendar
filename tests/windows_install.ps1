@@ -49,24 +49,20 @@ function Assert-Marker {
 
 function Test-Shortcut([string]$Link) {
     if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'The app executable is missing.' }
-    $shell = New-Object -ComObject WScript.Shell
+    # WScript.Shell can lose non-ANSI shortcut names on an English runner.
+    $shell = New-Object -ComObject Shell.Application
     foreach ($path in $links) {
         $location = if ($path -eq $links[0]) { 'Desktop' } else { 'Start menu' }
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-            # Inspect only links to this test app. Do not print machine paths.
-            $candidates = @(Get-ChildItem -LiteralPath (Split-Path $path) -Filter *.lnk |
-                Where-Object { $shell.CreateShortcut($_.FullName).TargetPath -ieq $exe })
-            foreach ($candidate in $candidates) {
-                $codes = [int[]][char[]]$candidate.BaseName
-                Write-Output "$location app link character codes: $codes"
-            }
-            throw "$location shortcut is missing. App links found: $($candidates.Count)"
+            throw "$location shortcut is missing."
         }
-        $target = $shell.CreateShortcut($path).TargetPath
+        $container = $shell.NameSpace([IO.Path]::GetDirectoryName($path))
+        $item = $container.ParseName([IO.Path]::GetFileName($path))
+        $target = $item.GetLink.Path
         if ($target -ine $exe) {
-            $valid = Test-Path -LiteralPath $target -PathType Leaf
+            $matchesProperty = $item.ExtendedProperty('System.Link.TargetParsingPath') -ieq $exe
             $sameName = [IO.Path]::GetFileName($target) -ieq [IO.Path]::GetFileName($exe)
-            throw "$location shortcut target differs. Target present: $valid. Name matches: $sameName."
+            throw "$location shortcut target differs. Property matches: $matchesProperty. Name matches: $sameName."
         }
     }
 
