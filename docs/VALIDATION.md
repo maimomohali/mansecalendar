@@ -61,3 +61,4 @@
 - Python 3.12에서 기존 26개와 신규 6개, 총 32개 단위·회귀 테스트 통과. 십성 100조합, 22자 오행, 지지 정기, 12운성 120조합, 만 나이 내림과 첫 날짜, 원본 보존 및 탭 구분 열 수를 검사했다. `python -m pip check`와 합성 CLI 주소 입력(`--verify off`)도 통과했다.
 - `python -m tests.gui_smoke`에서 두 단계 입력, 실제 Tk 셀의 색과 상하 위치, 행 제목 정렬, 좁은 표의 좌우 이동, 만료 팝업을 검사했다. 실제 인증키를 사용하지 않았다.
 - Linux Tk 8.6 가상 화면에서 [1920×1200, 100%](gui-tables.png)와 [1024×768, 150%](gui-scroll.png)를 검토했다. 두 그림은 동일한 합성 입력으로 창만 캡처했다. Windows 실물 화면과 Word 붙여넣기는 별도 확인 대상이다.
+- [Windows Python 3.12 CI (79c654f)](https://github.com/maimomohali/mansecalendar/actions/runs/52079842482)에서 단위 테스트, 의존성 검사와 GUI 스모크 테스트가 통과했다. 이후 첫 화면의 대운 열 너비와 오른쪽 끝 열의 가시성 검사도 추가했다.

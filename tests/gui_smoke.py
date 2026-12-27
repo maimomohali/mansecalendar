@@ -134,11 +134,16 @@ def main():
         luck.pack_configure(fill="none", ipadx=100)
         root.update()
         assert luck.view.xview()[1] < 1
+        pitch = int(luck.view.cget("xscrollincrement"))
+        assert luck.cells["천간", 0].winfo_width() + 1 == pitch
         left = luck.headings["천간"].winfo_rootx()
         luck.view.xview_moveto(1)
         root.update()
         assert luck.view.xview()[0] > 0 and luck.view.xview()[1] == 1
         assert luck.headings["천간"].winfo_rootx() == left
+        last = luck.cells["천간", 11]
+        assert luck.view.winfo_rootx() <= last.winfo_rootx()
+        assert last.winfo_rootx() + last.winfo_width() <= luck.view.winfo_rootx() + luck.view.winfo_width()
         assert luck.cells["만 나이(세)", 11].winfo_rootx() == luck.cells["시작년(경)", 11].winfo_rootx()
         # Check the copy callback without touching the system clipboard.
         with patch.object(luck, "clipboard_clear"), patch.object(luck, "clipboard_append") as copy:

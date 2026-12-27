@@ -29,9 +29,14 @@ class Chart(tk.Frame):
         self.view = tk.Canvas(self, width=1, highlightthickness=0, bg=LINE)
         self.view.grid(row=0, column=1, sticky="ew")
         body = tk.Frame(self.view, bg=LINE)
-        window = self.view.create_window(0, 0, window=body, anchor="nw")
         bar = ttk.Scrollbar(self, orient="horizontal", command=self.view.xview)
-        self.view.configure(xscrollcommand=bar.set)
+        # Position the whole grid as one unit. Embedded canvas windows can keep
+        # their old width until scrolled when the outer form starts off-screen.
+        def scroll(first, last):
+            bar.set(first, last)
+            body.place_configure(x=-round(self.view.canvasx(0)))
+
+        self.view.configure(xscrollcommand=scroll)
 
         for i, (label, *values) in enumerate(rows):
             heading = tk.Label(labels, text=label, font=(family, 10, "bold"),
@@ -55,14 +60,15 @@ class Chart(tk.Frame):
         self.update_idletasks()
         count = len(rows[0]) - 1
         minimum = body.winfo_reqwidth() // count
-        self.view.configure(height=body.winfo_reqheight())
+        height = body.winfo_reqheight()
+        self.view.configure(height=height)
 
         def resize(event):
             visible = max(1, min(count, event.width // minimum))
             pitch = max(minimum, event.width // visible)
             width = pitch * count if visible < count else event.width
             self.view.configure(xscrollincrement=pitch)
-            self.view.itemconfigure(window, width=width)
+            body.place(x=-round(self.view.canvasx(0)), y=0, width=width, height=height)
             self.view.configure(scrollregion=(0, 0, width, body.winfo_reqheight()))
             if visible < count:
                 bar.grid(row=1, column=1, sticky="ew")
