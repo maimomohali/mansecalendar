@@ -1,5 +1,16 @@
 {
-  "title": "모모의 만세력 빌드 관리자",
-  "download": "빌드에 필요한 Python 3.13.17 x64와 Tcl/Tk를 찾지 못했습니다.\n\n확인을 누르면 python.org에서 공식 ZIP을 내려받아 SHA-256을 확인한 뒤 이 프로젝트의 .venv-runtime 폴더에만 준비합니다. Windows 설정과 기존 Python은 변경하지 않습니다.\n\n계속할까요?",
-  "error": "빌드 관리자를 시작하지 못했습니다.\n\n소스를 새 폴더에 모두 풀었는지, 인터넷 연결과 폴더 쓰기 권한이 있는지 확인하세요. Python을 직접 준비한다면 CPython 3.13.17 x64와 Tcl/Tk가 필요합니다.\n\n기존 .venv-runtime 폴더가 손상된 경우에는 기존 자료를 보존하고 새로운 소스 폴더에서 다시 시도하세요."
+  "ko": {
+    "title": "모모의 만세력 빌드 관리자",
+    "checking": "CPython 3.13.17 x64와 Tcl/Tk를 확인하고 있습니다.",
+    "download": "빌드에 필요한 CPython 3.13.17 x64와 Tcl/Tk를 찾지 못했습니다.\n\n계속하면 python.org에서 공식 ZIP을 내려받아 SHA-256을 확인한 뒤 이 프로젝트의 .venv-runtime 폴더에만 압축을 풉니다. 기존 Python과 Windows 설정은 변경하지 않습니다.\n\n계속할까요?",
+    "preparing": "CPython 3.13.17 x64를 내려받아 검증하고 있습니다. 잠시 기다려 주세요.",
+    "error": "빌드 관리자를 시작하지 못했습니다.\n\n소스를 모두 압축 해제했는지, 인터넷에 연결되어 있는지, 해당 폴더에 파일을 쓸 수 있는지 확인하세요. Python을 직접 준비한다면 CPython 3.13.17 x64와 Tcl/Tk가 필요합니다.\n\n.venv-runtime 폴더가 손상되었다면 기존 폴더를 그대로 두고 소스를 새 폴더에 풀어 다시 시도하세요."
+  },
+  "en": {
+    "title": "Momo Manse Calendar Build Manager",
+    "checking": "Checking for CPython 3.13.17 x64 and Tcl/Tk...",
+    "download": "The build requires CPython 3.13.17 x64 with Tcl/Tk. No compatible installation was found.\n\nIf you continue, Build Manager will download the official ZIP from python.org, verify its SHA-256 hash, and extract it into this project's .venv-runtime folder. Your existing Python installation and Windows settings will stay unchanged.\n\nContinue?",
+    "preparing": "Downloading and verifying CPython 3.13.17 x64. Please wait...",
+    "error": "Build Manager could not start.\n\nCheck that you extracted the entire source archive, that you are online, and that you can write to this folder. If you install Python yourself, use CPython 3.13.17 x64 with Tcl/Tk.\n\nIf .venv-runtime is damaged, keep the existing folder intact and extract the source into a new folder before trying again."
+  }
 }

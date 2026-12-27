@@ -200,3 +200,9 @@ MSIX는 Windows SDK MakeAppx로 생성 후 다시 풀어 검사합니다. CI의 
 - [자동 검사](../.github/workflows/windows-msi.yml)는 새 작업 폴더에서 `python -m tests.build_manager_flow`로 한 번에 MSI 만들기, 교체 취소, 결과 폴더 열기 요청과 EXE 빌드를 확인합니다. 탐색기 호출과 교체 확인 응답은 모의 처리합니다. 생성한 MSI로 기존 설치·바로가기·제거·재설치·업그레이드 검사를 진행합니다.
 - [단위 테스트](../tests/test_build_manager.py)는 합성 입력으로 실패 시 중단, 명령 출력 비공개, 이전 결과 오인 방지와 기존 폴더 보존을 확인합니다. [출력 검사](../tests/test_windows_outputs.py)는 EXE 재빌드와 MSI 교체 실패를 재현합니다.
 - 실제 사용자 폴더, 개인 자료, 운영 인증키는 검사 대상이 아닙니다. 모든 PC의 보안 정책과 네트워크, 화면 배율을 재현할 수 없습니다. [대상 커밋의 Windows 결과](https://github.com/maimomohali/mansecalendar/actions)를 별도로 확인하세요.
+
+### 빌드 관리자 언어
+
+- [Windows 사용자 표시 언어](https://learn.microsoft.com/en-us/windows/win32/api/winnls/nf-winnls-getuserdefaultuilanguage)를 시작할 때 확인합니다. 한국어일 때만 한국어로 표시합니다. 그 밖의 언어와 확인 실패 시에는 영어로 표시합니다. 표시 문구는 테스트와 패키징의 실행 조건에 사용하지 않습니다.
+- [시작 안내](../tests/test_build_launcher.py)에서 한국어, 영어, 일본어와 언어 조회 예외를 모의 처리합니다. [표시 언어와 오류 검사](../tests/test_build_manager.py)는 번역 항목의 형식과 숨겨야 할 오류 원문을 확인합니다. [Tk 창 검사](../tests/test_build_manager_language.py)에서 두 언어의 버튼, 진행 상황, 완료와 실패, 교체 취소를 비교합니다.
+- OS의 표시 언어를 실제로 바꾸는 시험은 하지 않습니다. 기본 확인창과 파일 탐색기 등 Windows가 직접 표시하는 부분은 시스템 설정을 따릅니다. 만세력 본체, CLI, 계산 결과와 데이터 형식은 이 변경의 대상이 아닙니다.

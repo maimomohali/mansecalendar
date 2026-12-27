@@ -6,7 +6,7 @@
 
 Momo’s calendar calculates the Four Pillars (사주팔자) and ten-year cycles (대운) for births in Korea. Open a saved chart to explore its annual and solar-term periods. The app uses a fixed day boundary of **23:00 apparent solar time**. Other traditions may give different results. It provides calculations and tables only, with no readings, consultations, bookings, payments or email services.
 
-**The app and Build Manager have Korean interfaces.** This guide pairs the Korean labels with English instructions. The detailed project guides linked below are in Korean.
+**Build Manager supports English and Korean.** The calendar app and CLI messages are in Korean. This guide pairs Korean app labels with English instructions. The detailed project guides linked below are in Korean.
 
 [Calculate a chart](#calculate-a-chart) · [Read the tables](#read-the-tables) · [Saved records](#save-find-and-delete-charts) · [KASI](#optional-kasi-comparison) · [CLI](#command-line) · [Calculation rules](#calculation-rules-and-limits)
 
@@ -37,24 +37,26 @@ Start in the folder containing `mansecalendar`, `requirements.txt` and the batch
 
 ## Build Manager
 
-To make an installer with the default settings, double-click [`Build_Manager.bat`](Build_Manager.bat) and select **한 번에 MSI 만들기** (Build MSI in one step).
+Double-click [`Build_Manager.bat`](Build_Manager.bat). Build Manager opens in Korean if Korean is the Windows display language for your account. It uses English for every other language or if it cannot detect the setting. This also applies to the initial Python setup prompt and error messages.
+
+If you change the display language, reopen Build Manager once Windows has applied the change. Buttons in standard Windows dialogs follow the system language. The calendar windows opened during tests remain in Korean.
 
 1. The launcher looks for **CPython 3.13.17 x64 with Tcl/Tk**. If it cannot find a compatible runtime, it asks for permission to download a ZIP from python.org. It verifies the SHA-256 hash and prepares the runtime inside the project’s `.venv-runtime` folder. This step does not install Python system-wide.
-2. In the Korean Tk window, **한 번에 MSI 만들기** prepares the build environment, runs the test suite and builds the installer in that order.
-3. Select **결과 폴더 열기** (Open output folder). Review [installation and security checks](#check-and-install-your-msi) before opening the MSI.
+2. Select **Build MSI in one step** to prepare the build environment, run the test suite and build the installer in that order.
+3. When the build finishes, select **Open output folder**. Review [installation and security checks](#check-and-install-your-msi) before opening the MSI.
 
-![Build Manager showing the single-step build and the six individual controls](docs/build-manager.png)
+![Build Manager showing the single-step build and the six individual controls](docs/build-manager-en.png)
 
-For a hands-on walkthrough, start with **개발환경 구성** and use the individual controls. Run one task at a time. When testing the source app, close the calendar window to return to Build Manager.
+For a hands-on walkthrough, start with **Set up environment** and use the individual controls. Run one task at a time. When testing the source app, close the calendar window to return to Build Manager.
 
-| Korean control | What it does |
+| Button | What it does |
 |---|---|
-| **개발환경 구성** | Creates the `.venv-build` virtual environment and installs the [pinned build dependencies](requirements-windows-build.txt) with hash verification. |
-| **Python 소스 실행** | Runs the app from the working copy so you can try a change before packaging it. |
-| **전체 테스트** | Checks dependencies, unit tests, offline calculations, the GUI, encrypted storage and idle timeout. Let the test windows close automatically. |
-| **EXE 빌드** | Runs the tests, then creates a Windows executable and its supporting files. |
-| **MSI 빌드** | Runs the tests, then creates a single Windows Installer package. |
-| **결과 폴더 열기** | Opens the output folder so you can inspect the results. |
+| **Set up environment** | Creates the `.venv-build` virtual environment and installs the [pinned build dependencies](requirements-windows-build.txt) with hash verification. |
+| **Run Python source** | Runs the app from the working copy so you can try a change before packaging it. |
+| **Run all tests** | Checks dependencies, unit tests, offline calculations, the GUI, encrypted storage and idle timeout. Let the test windows close automatically. |
+| **Build EXE** | Runs the tests, then creates a Windows executable and its supporting files. |
+| **Build MSI** | Runs the tests, then creates a single Windows Installer package. |
+| **Open output folder** | Opens the output folder so you can inspect the results. |
 
 ### Build outputs
 
@@ -137,20 +139,36 @@ The Gregorian date should be **2023-03-22**. Compare apparent solar time, the fo
 
 ![A synthetic record with the four linked tables](docs/gui-fhd-charts.png)
 
-**원국** (birth chart) reads from left to right as **시주** (hour), **일주** (day), **월주** (month), **연주** (year). Each column places the heavenly stem above the earthly branch. The birth chart includes Korean readings and elements. The cycle tables use Chinese characters and element colors. Wood is green, fire red, earth yellow, metal silver and water dark blue.
+**원국 (原局)** is the birth chart. The four pillars appear from left to right as **시주 (時柱, hour)**, **일주 (日柱, day)**, **월주 (月柱, month)** and **연주 (年柱, year)**. Each column places a **천간 (天干, heavenly stem)** above a **지지 (地支, earthly branch)**. The birth chart includes Korean readings and elements. The cycle tables use Chinese characters and element colors. Wood is green, fire red, earth yellow, metal silver and water dark blue.
 
-- **십성** (Ten Gods) describes each stem’s element and yin–yang relation to the birth day stem, marked **일간(나)**. Branches use their principal hidden stem. The three hidden-stem rows are **여기**, **중기** and **정기**. A dash indicates no middle stem.
-- **12운성** (Twelve Stages) shows the value relative to the birth day stem first, followed by the value relative to the column’s own stem in parentheses. Both are shown even when identical. Yang stems progress forward and yin stems backward. The two earth stems follow the fire stems, 戊 following 丙 and 己 following 丁. See [classification conventions](docs/VALIDATION.md#classification).
-- **대운** shows 12 ten-year cycles, earliest first. The heading gives the direction and approximate first start date. Each column shows age rounded down to completed years and the approximate calendar year. The CLI retains fractional ages.
+- **십성 (十星)** classifies [ten relationships](#how-to-read-the-ten-relationships) relative to **일간 (日干)**, the day stem. For an earthly branch, use the principal stem among its **지장간 (地藏干)**, the stems hidden in that branch. The three rows show **여기 (餘氣, residual)**, **중기 (中氣, middle)** and **정기 (正氣, principal)**. A dash means there is no middle stem.
+- **12운성 (十二運星, twelve stages)** shows the value relative to the birth day stem first, followed by the value relative to the column’s own stem in parentheses. Both are shown even when identical. Yang stems progress forward and yin stems backward. The two earth stems follow the fire stems, 戊 following 丙 and 己 following 丁. See [classification conventions](docs/VALIDATION.md#classification).
+- **대운 (大運)** shows 12 ten-year cycles, earliest first. The heading gives the direction and approximate first start date. Each column shows age rounded down to completed years and the approximate calendar year. The CLI retains fractional ages.
 - **표 복사** (Copy table) puts the entire selected table on the Windows clipboard as tab-separated text. In Word, choose tabs as the separator when converting text to a table. Clipboard history, other apps or device sync may retain the copy.
+
+### How to read the ten relationships
+
+The app uses **십성 (十星)**, also called **십신 (十神)**. English sources use several names, including “Ten Stars” and “Ten Gods”. This guide keeps the Korean labels and Chinese characters so you can match them to the chart. The descriptions explain how the app assigns each label. [Research on English terminology in Myeongri](https://www.kci.go.kr/kciportal/landing/article.kci?arti_id=ART003165855) discusses the range of translations.
+
+Find **일간(나)**, the stem at the top of the day pillar. Use its element and yin or yang polarity as your reference. Pick a row by comparing the other stem’s element with the day stem’s element. Then select the column for the same or opposite polarity.
+
+| How the two elements relate | Same polarity | Opposite polarity |
+|---|---|---|
+| Both stems have the same element | 비견 (比肩) | 겁재 (劫財) |
+| The day stem’s element produces the other element | 식신 (食神) | 상관 (傷官) |
+| The day stem’s element controls the other element | 편재 (偏財) | 정재 (正財) |
+| The other element controls the day stem’s element | 편관 (偏官) | 정관 (正官) |
+| The other element produces the day stem’s element | 편인 (偏印) | 정인 (正印) |
+
+For example, if the day stem is **갑 (甲, yang wood)**, wood produces fire. Another stem of **병 (丙, yang fire)** has the same polarity, so the chart shows **식신 (食神)**. A stem of **정 (丁, yin fire)** has the opposite polarity, so it shows **상관 (傷官)**. You can follow this comparison in [`ten_star`](mansecalendar/classification.py).
 
 ### Explore a saved chart
 
 Save a chart and reopen it through **저장된 만세력 조회** (Browse saved charts) → select a row → **선택한 명식 조회** (View selected chart). **원국부터 보기 ↓** scrolls to the birth chart. Enlarge the window vertically to see more tables at once. Each wide table scrolls horizontally.
 
 1. The app reads the Windows clock once when the record opens. A blue outline and ● mark the current periods. Outside the span of the 12 cycles, choose a cycle manually.
-2. Select **대운** (ten-year cycle) to see overlapping **세운** (annual periods). A year may overlap two cycles. An asterisk marks a partial overlap.
-3. Select an annual period to see its 12 **절운** (solar-term periods), beginning with the Start of Spring and ending with the period beginning at Minor Cold the following January. **범위 밖** indicates no overlap. Select a period for its start, end and overlap in Korean time.
+2. Select **대운** (ten-year cycle) to see overlapping **세운 (歲運, annual periods)**. A year may overlap two cycles. An asterisk marks a partial overlap.
+3. Select an annual period to see its 12 **절운 (節運, solar-term periods)**, beginning with the Start of Spring and ending with the period beginning at Minor Cold the following January. **범위 밖** indicates no overlap. Select a period for its start, end and overlap in Korean time.
 4. When you change periods, the app selects the current interval when possible, otherwise the first overlap. **현재로 돌아가기** (Return to the present) refreshes the clock. Selection and comparison tables are temporary.
 
 Press Tab to focus a table, then use the arrow keys, Home or End. Annual and solar-term boundaries use the actual transition instants. Ten-year cycles use the stored approximate dates. See [period calculations](docs/VALIDATION.md#linked-periods).

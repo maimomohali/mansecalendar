@@ -9,12 +9,14 @@ if /i "%~1"=="--smoke" set "smoke=--smoke"
 set "ps=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 set "probe=import sys,sysconfig; sys.exit(1) if sys.implementation.name!='cpython' or sys.version_info[:3]!=(3,13,17) or sysconfig.get_platform()!='win-amd64' else None; import tkinter,venv,ensurepip,sqlite3; tkinter.Tk().destroy()"
 set "checksum=b26ca4b4ee51e157836049934d2b8eabd55939be296f3130254251b6df96ec2f"
+rem Use the Windows display language, independently of the regional date/number format.
+set "messages=$lang='en'; try { if ([Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName -eq 'ko') { $lang='ko' } } catch { $lang='en' }; $msg=(Get-Content -LiteralPath scripts\build_messages.json -Raw -Encoding UTF8 | ConvertFrom-Json).$lang;"
 set "rc=1"
 pushd "%~dp0" || exit /b 1
 if not exist "scripts\build_manager.py" goto :error
 if not exist "scripts\build_messages.json" goto :error
 
-if not defined smoke echo Checking for CPython 3.13.17 x64 and Tcl/Tk...
+if not defined smoke "%ps%" -NoLogo -NoProfile -NonInteractive -Command "%messages% Write-Output $msg.checking" 2>nul
 set "manager_args="
 set "manager_python=.venv-runtime\python.exe"
 if exist ".venv-runtime" (
@@ -52,9 +54,9 @@ rem A fixed command uses stock Windows PowerShell without changing execution pol
   "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue';" ^
   "try {" ^
   "  Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.IO.Compression.FileSystem;" ^
-  "  $msg=Get-Content -LiteralPath scripts\build_messages.json -Raw -Encoding UTF8 | ConvertFrom-Json;" ^
+  "  %messages%" ^
   "  if ([Windows.Forms.MessageBox]::Show($msg.download,$msg.title,'OKCancel','Question','Button2') -ne 'OK') { exit 2 }" ^
-  "  Write-Output 'Downloading and verifying CPython 3.13.17 x64. Please wait...';" ^
+  "  Write-Output $msg.preparing;" ^
   "  $base=(Get-Location).Path; $runtime=Join-Path $base '.venv-runtime';" ^
   "  $tmp=Join-Path $base ('.venv-runtime-'+[guid]::NewGuid());" ^
   "  $zip=Join-Path $tmp 'python.zip'; $stage=Join-Path $tmp 'runtime';" ^
@@ -86,12 +88,14 @@ if "%rc%"=="0" goto :done
 
 :error
 if defined smoke goto :done
-echo Build Manager failed. Check the source files and CPython 3.13.17 x64 with Tcl/Tk.
 "%ps%" -NoLogo -NoProfile -NonInteractive -Command ^
-  "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.Windows.Forms;" ^
-  "$msg=Get-Content -LiteralPath scripts\build_messages.json -Raw -Encoding UTF8 | ConvertFrom-Json;" ^
+  "$ErrorActionPreference='Stop'; %messages% Write-Output $msg.error;" ^
+  "Add-Type -AssemblyName System.Windows.Forms;" ^
   "[void][Windows.Forms.MessageBox]::Show($msg.error,$msg.title,'OK','Error')" 2>nul
-if errorlevel 1 pause
+if errorlevel 1 (
+    echo [!] Windows PowerShell / scripts\build_messages.json
+    pause
+)
 :done
 popd
 exit /b %rc%

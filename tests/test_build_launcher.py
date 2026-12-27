@@ -1,4 +1,5 @@
 """Run the launcher against a synthetic GUI. Smoke checks never request a download."""
+import json
 import os
 from pathlib import Path
 import shutil
@@ -49,3 +50,36 @@ class BuildLauncher(unittest.TestCase):
                  and sysconfig.get_platform() == "win-amd64")
         self.assertEqual(self.launch(sys.base_prefix), 37 if exact else 1)
         self.assertFalse(list(self.root.glob(".venv-runtime*")))
+
+    def test_bootstrap_messages_follow_display_language_offline(self):
+        batch = (self.root / "Build_Manager.bat").read_text(encoding="ascii")
+        catalog = json.loads((self.root / "scripts" / "build_messages.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(catalog), {"ko", "en"})
+        for language in catalog:
+            self.assertEqual(set(catalog[language]), {"title", "checking", "download", "preparing", "error"})
+            for message in catalog[language].values():
+                self.assertTrue(message.strip())
+                self.assertEqual(any("가" <= c <= "힣" for c in message), language == "ko")
+            for marker in ("python.org", "SHA-256", ".venv-runtime"):
+                self.assertIn(marker, catalog[language]["download"])
+
+        # Execute only the launcher's message selector. Substitute a culture object
+        # in memory, never changing the OS or invoking a dialog or web request.
+        line, = [s for s in batch.splitlines() if s.startswith('set "messages=')]
+        selector = line.removeprefix('set "messages=').removesuffix('"')
+        source = "[Globalization.CultureInfo]::CurrentUICulture"
+        self.assertIn(source + ".TwoLetterISOLanguageName", selector)
+        self.assertNotIn("Invoke-WebRequest", selector)
+        self.assertNotIn("MessageBox", selector)
+        commands = ["$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.Encoding]::UTF8;"]
+        for locale in ("ko-KR", "en-US", "ja-JP", None):
+            mock = (f"([Globalization.CultureInfo]::GetCultureInfo('{locale}'))" if locale
+                    else "$(throw 'No display language')")
+            commands.append(selector.replace(source, mock) + " $msg | ConvertTo-Json -Compress;")
+        shell = self.system / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+        result = subprocess.run(
+            [shell, "-NoProfile", "-NonInteractive", "-Command", " ".join(commands)],
+            timeout=30, cwd=self.root, capture_output=True, check=True, creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        actual = [json.loads(s) for s in result.stdout.decode("utf-8-sig").splitlines()]
+        self.assertEqual(actual, [catalog[key] for key in ("ko", "en", "en", "en")])
