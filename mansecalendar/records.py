@@ -7,12 +7,12 @@ import math
 from pathlib import Path
 import re
 import sqlite3
+import sys
 from uuid import uuid4
 
 from . import __version__
 from .classification import Symbol
 
-DEFAULT_PATH = Path(__file__).resolve().parent.parent / "local_data" / "saju_records.sqlite3"
 STATUS = {"matched": "날짜·일진 일치", "not_requested": "미검증 (비교 안 함)",
           "mismatch": "불일치", "expired": "미검증 (인증키 만료)",
           "no_key": "미검증 (인증키 없음)", "error": "미검증 (오류)"}
@@ -121,9 +121,18 @@ def same_chart_key(data):
     )
 
 
+def default_path():
+    # Bundled modules live in the replaceable _internal directory, not the app root.
+    if getattr(sys, "frozen", False):
+        folder = Path(sys.executable).resolve().parent
+    else:
+        folder = Path(__file__).resolve().parent.parent
+    return folder / "local_data" / "saju_records.sqlite3"
+
+
 class Records:
-    def __init__(self, path=DEFAULT_PATH):
-        self.path = Path(path).absolute()
+    def __init__(self, path=None):
+        self.path = default_path() if path is None else Path(path).absolute()
 
     @contextmanager
     def connect(self, mode):

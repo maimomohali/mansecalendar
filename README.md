@@ -1,25 +1,44 @@
 # 모모의 만세력 (mansecalendar)
 
-한국 출생자의 생년월일시와 출생지 또는 경도로 사주팔자(연·월·일·시주) 및 대운을 산출하는 무료 공개 Python 도구입니다. GUI와 CLI가 동일한 독립 계산 엔진을 사용합니다.
+**Windows 11 x64용 v0.5.0**은 MSI 파일 하나로 설치합니다. 바탕화면의 **모모의 만세력** 아이콘을 더블클릭하면 홈 화면이 열립니다. Python이나 별도 패키지를 설치할 필요가 없고 앱을 실행할 때 명령어를 입력하거나 배치 파일을 열 필요도 없습니다.
 
-**v0.4.1 기술 검증판**은 Python 3.12 이상에서 사용합니다. 원국과 대운을 계산하고 저장한 명식에서 세운·절운을 비교할 수 있습니다. 명리학 해석·상담·의뢰 접수·결제·메일 발송은 포함하지 않습니다. 이 프로그램은 진태양시와 자시 23:00 일주 교체를 고정 규칙으로 사용합니다. 다른 명리학 유파의 계산 결과는 다를 수 있습니다.
+한국에서 태어난 사람의 생년월일시와 출생지 또는 경도로 사주팔자와 대운을 계산하는 무료 공개 앱입니다. 저장한 명식에서 대운·세운·절운을 비교할 수 있습니다. 진태양시 23:00에 일주를 교체하므로 다른 유파와 결과가 다를 수 있습니다. 명리학 해석·상담·의뢰 접수·결제·메일 발송은 포함하지 않습니다.
 
 ## Windows 설치 및 실행
 
-1. Python 3.12 이상을 [공식 Python 사이트](https://www.python.org/downloads/windows/)에서 설치합니다(Tcl/Tk 포함).
-2. 이 저장소를 내려받아 압축을 해제하거나 Git으로 clone합니다.
-3. `install_windows.bat`을 실행해 의존성을 설치합니다.
-4. `run_gui.bat`을 실행합니다.
+1. [공식 GitHub Releases의 v0.5.0](https://github.com/maimomohali/mansecalendar/releases/tag/v0.5.0)을 열고 **Assets**에서 `MomoManseCalendar-Setup-0.5.0.msi`를 찾으세요. **릴리스가 없거나 이 파일이 첨부되지 않았다면 설치를 보류하세요.** 태그나 자동 생성된 `Source code` 압축 파일만으로는 설치할 수 없습니다.
+2. 설치 파일 하나만 내려받고, 열기 전에 [파일 확인과 보안 경고 안내](#파일-확인과-보안-경고)를 읽어 보세요. GitHub에 공개해도 PC에 자동으로 설치되지 않습니다. 파일을 내려받으면 PC에 저장되고, 그 파일을 직접 실행할 때 설치가 시작됩니다.
+3. [Windows 구성품 고지](docs/WINDOWS_NOTICES.md)와 설치 화면의 Microsoft 배포 코드 조건을 확인하세요. 조건에 동의하고 파일 확인을 마쳤고 보안 경고나 차단이 없으면 설치 파일을 더블클릭한 뒤 화면의 안내를 따르세요. 현재 Windows 사용자 계정에 앱이 설치되고 바탕화면과 시작 메뉴에 바로가기가 자동으로 생깁니다.
+4. 바탕화면에서 **모모의 만세력**을 더블클릭하면 설치된 앱(`MomoManseCalendar.exe`)이 열립니다. 홈에서 **새 명식 입력**을 누르세요. 기본 계산은 인터넷 연결과 인증키 없이 사용할 수 있습니다.
 
-PowerShell에서 직접 실행:
+소스 코드를 공부하거나 명령줄을 사용하려면 [소스판 실행 방법](#소스판-실행-방법)과 [Windows 설치 파일 만들기](docs/WINDOWS_BUILD.md)를 참고하세요.
 
-```powershell
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m mansecalendar --gui
-```
+### 파일 확인과 보안 경고
 
-### v0.4.1 화면 사용법
+v0.5.0의 MSI 설치 파일과 앱 실행 파일에는 **게시자의 코드 서명이 없습니다.** MSI 형식도 평판이나 보안 정책에 따라 경고가 표시되거나 실행이 차단될 수 있습니다. GitHub 공개만으로 게시자의 신원이나 파일의 안전성이 보장되지는 않습니다.
+
+- **평판 경고** — 브라우저에서 다운로드할 때 또는 Windows에서 실행할 때 [Microsoft Defender SmartScreen](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation)이 다운로드 이력이 적거나 인식할 수 없는 앱이라고 경고할 수 있습니다. 이 경고만으로 악성 여부를 판단할 수 없습니다. 경고가 뜨면 진행을 멈추고 출처와 아래 검사 결과를 확인하세요. 경고를 무시하고 실행하지 마세요.
+- **차단 또는 위협 탐지** — [스마트 앱 컨트롤](https://support.microsoft.com/ko-kr/windows/security/windows-security/app-browser-control-in-the-windows-security-app), 브라우저 또는 조직 정책이 차단하거나 백신이 위협을 탐지하면 다운로드·설치·실행을 중단하세요. 보호 기능을 끄거나 검사 예외를 추가하지 마세요. 회사나 학교에서 관리하는 PC라면 담당자에게 문의하세요.
+
+**설치 파일 확인 방법**
+
+1. 공식 저장소 이름이 `maimomohali/mansecalendar`인지 확인하고, 릴리스의 버전과 설치 파일 이름을 대조하세요.
+2. 파일 탐색기에서 설치 파일을 마우스 오른쪽 버튼으로 클릭한 뒤 **더 많은 옵션 표시 → [Microsoft Defender로 검사](https://support.microsoft.com/ko-kr/windows/experience/scan-an-item-with-windows-security)**를 선택하세요. 다른 백신을 사용한다면 해당 백신으로 검사하세요.
+3. 파일이 있는 폴더를 열고 주소 표시줄에 `powershell`을 입력한 뒤 Enter를 누르세요. 다음 [Get-FileHash](https://learn.microsoft.com/ko-kr/powershell/module/microsoft.powershell.utility/get-filehash) 명령은 설치 파일을 실행하지 않고 그 파일의 SHA-256 확인값만 보여 줍니다.
+
+   ```powershell
+   (Get-FileHash -LiteralPath '.\MomoManseCalendar-Setup-0.5.0.msi' -Algorithm SHA256).Hash
+   ```
+
+4. 출력된 64자리를 공식 릴리스의 **같은 MSI 파일**에 표시된 SHA-256과 모두 대조하세요. 영문 대소문자는 구분하지 않습니다. 값이 다르거나 확인값이 없거나 출처·검사 결과가 불분명하면 **실행하지 마세요**. 값이 일치해도 게시자의 신원이나 악성 코드가 없다는 사실까지 증명하지는 않습니다.
+
+### 업데이트와 제거
+
+- **업데이트**할 때는 앱을 모두 종료하고 [백업 방법](#내-pc에-저장하고-다시-열기)에 따라 기록을 보호하세요. [공식 릴리스 목록](https://github.com/maimomohali/mansecalendar/releases)에서 새 버전의 설치 파일과 확인값을 대조한 다음 같은 계정과 설치 위치에 설치하세요. 확인 명령의 파일 이름도 해당 버전으로 바꾸세요.
+- **제거**하려면 앱을 닫고 Windows **설정 → 앱 → 설치된 앱**에서 **모모의 만세력**의 **⋯ → 제거**를 선택하세요. **앱을 제거해도 평문으로 저장한 명식은 남습니다.** 기록까지 지우려면 제거 전에 앱의 저장 목록에서 한 건씩 확인하고 삭제하세요. 백업 사본은 별도로 관리하세요.
+- **기록 위치**는 기본 설치 시 `%LOCALAPPDATA%\Programs\MomoManseCalendar\local_data`입니다. 파일 탐색기의 주소 표시줄에 붙여 넣어 확인할 수 있습니다. 첫 저장 전에는 이 폴더가 없습니다. 기존 Python 소스판의 기록은 설치판으로 자동 이전되지 않습니다. 이전 폴더를 지우거나 새 기록으로 덮어쓰지 마세요.
+
+## 화면 사용법
 
 날짜와 시간은 15pt로 표시합니다. 창을 넓혀도 입력칸은 각각 13자와 8자 너비를 유지합니다. 작은 화면이나 높은 배율에서는 스크롤바 또는 Tab 키로 이동하세요.
 
@@ -29,7 +48,7 @@ py -3 -m venv .venv
 
 홈에서 **새 명식 입력**을 누르세요. 이름 없이도 계산할 수 있습니다. 나중에 저장하려면 처음에 이름 또는 별명(최대 40자)을 입력하세요. 공용 PC에서는 별명을 쓰고 가급적 저장을 피하세요.
 
-화면 예시에는 합성 입력만 사용했습니다. 저장 목록 검색과 대운·세운·절운 연동은 Windows Tk 8.6에서, 나머지 예시는 Linux Tk 8.6에서 캡처했습니다. 시스템 글꼴과 배율에 따라 표시가 달라질 수 있습니다. 출생지 대표 좌표는 [GeoNames (CC BY 4.0)](NOTICE.md) 자료입니다.
+화면 예시는 v0.4.1에서 사용한 합성 입력 화면입니다. 설치판에서는 버전 표시가 다를 수 있습니다. 저장 목록 검색과 대운·세운·절운 연동은 Windows Tk 8.6에서, 나머지 예시는 Linux Tk 8.6에서 캡처했습니다. 시스템 글꼴과 배율에 따라 표시가 달라질 수 있습니다. 출생지 대표 좌표는 [GeoNames (CC BY 4.0)](NOTICE.md) 자료입니다.
 
 1. 생년월일(YYYYMMDD 또는 YYYY-MM-DD), 양력/음력, 출생 당시 시계시간(24시간제 네 자리 HHMM)을 입력하고 **Next**를 누릅니다. 예: 오후 2시 40분 `1440`, 오전 5시 5분 `0505`.
 2. 성별 및 출생지 입력 방식을 선택합니다. **주소 입력**을 선택하면 검색 및 검색 결과 선택이 활성화되고, **경도 직접 입력**을 선택하면 경도 및 선택 위도 입력만 활성화됩니다. 이후 만세력 계산을 누르면 보정된 진태양시와 원국/대운이 표시됩니다. GeoNames 대표 좌표는 실제 병원/출생지와 다를 수 있습니다.
@@ -93,9 +112,26 @@ FHD(1920×1080)에서 창을 세로로 늘리면 네 표를 함께 보기 좋습
 
 Tab으로 표에 들어간 뒤 ← · →로 옮기거나 Home · End로 선택 가능한 처음과 끝으로 이동할 수 있습니다. 십성과 12운성은 원국·대운과 같은 기준입니다. 세운과 절운은 실제 절입 순간에 바뀌고 대운 경계는 저장된 근사 날짜를 따릅니다. 비교표와 선택 상태는 저장하지 않습니다. [계산 경계와 검증 범위](docs/VALIDATION.md#linked-periods)를 확인하세요.
 
+## 소스판 실행 방법
+
+설치판 사용자는 이 단계를 건너뛰세요. GUI와 CLI는 같은 계산 엔진을 사용합니다. 다음은 Windows에서 소스를 직접 실행할 때의 절차입니다.
+
+1. Python 3.12 이상을 [공식 Python 사이트](https://www.python.org/downloads/windows/)에서 설치합니다(Tcl/Tk 포함).
+2. 이 저장소를 내려받아 압축을 해제하거나 Git으로 clone합니다.
+3. `install_windows.bat`을 실행해 의존성을 설치합니다.
+4. `run_gui.bat`을 실행합니다.
+
+배치 파일을 쓰지 않을 때는 소스 폴더에서 PowerShell을 열어 다음 명령으로 실행할 수 있습니다.
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m mansecalendar --gui
+```
+
 ## CLI(자동화 연동)
 
-모든 예시는 합성 명식입니다. 출력은 UTF-8 JSON이며 Python 파일에 직접 접근하지 않고 CLI로 연동할 수 있습니다.
+CLI는 위에서 준비한 소스판 환경에서 실행합니다. Windows 설치판은 GUI용입니다. 모든 예시는 합성 명식이며 출력은 UTF-8 JSON입니다. 외부 비교 없이 시험하려면 `--verify off`를 사용하세요.
 
 ```powershell
 .\.venv\Scripts\python.exe -m mansecalendar --search-place "경기도 화성시 향남읍"
@@ -115,7 +151,7 @@ Tab으로 표에 들어간 뒤 ← · →로 옮기거나 Home · End로 선택 
 
 ## 한국천문연구원 비교 API
 
-[공공데이터포털 음양력 정보](https://www.data.go.kr/data/15012679/openapi.do)에서 개인별 무료 활용 신청 후 키를 발급받으세요.
+이 비교 기능을 사용하려는 경우에만 [공공데이터포털 음양력 정보](https://www.data.go.kr/data/15012679/openapi.do)에서 개인별 무료 활용 신청 후 키를 발급받으세요.
 Windows의 실제 **문서(Documents) 폴더**(OneDrive 등 리디렉션된 경로 포함)에 아래 이름의 UTF-8 텍스트 파일을 만들고 키 한 줄만 저장합니다.
 
 `saju_dataportal_api_key.txt`

@@ -7,7 +7,7 @@
 | astronomy-engine | 2.1.19, Don Cross | [MIT](https://github.com/cosinekitty/astronomy/blob/master/LICENSE) |
 | korean-lunar-calendar | 0.4.0, Jinil Lee | [MIT, 프로젝트](https://github.com/usingsky/korean_lunar_calendar_py) |
 | tzdata | 2026.6, Python tzdata maintainers | Apache-2.0 (배포 패키지 LICENSE), [프로젝트](https://github.com/python/tzdata), IANA TZDB 데이터 별도 public-domain notice |
-| Python / Tcl/Tk | 사용자 설치 런타임, 본 저장소에 미포함 | [Python 라이선스](https://docs.python.org/3/license.html), [Tcl/Tk 라이선스](https://www.tcl-lang.org/software/tcltk/license.html) |
+| Python / Tcl/Tk | 소스판은 사용자가 설치, Windows MSI에는 CPython 3.13.17과 Tcl/Tk 포함 | [Python 라이선스](https://docs.python.org/3/license.html), [Tcl/Tk 라이선스](https://www.tcl-lang.org/software/tcltk/license.html) |
 | GeoNames | KR.zip, 2026-12-27 snapshot | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [공식 데이터 제공 및 상업 사용 허용 안내](https://www.geonames.org/export/) |
 | KASI 음양력 정보 | data.go.kr 서비스 15012679 | [이용허락범위 제한 없음, 무료](https://www.data.go.kr/data/15012679/openapi.do). 개별 키, 이용 조건·트래픽 준수 |
 
@@ -15,7 +15,7 @@
 Data sourced from [GeoNames](https://www.geonames.org/), licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). **Not covered by the repository MIT license.** Attribution remains required for redistribution. Source: [South Korea KR.zip](https://download.geonames.org/export/dump/KR.zip), SHA-256 03dcbeb04646f1cdddbba6659d14391b01f96c9ac4aa69828c61407dc1483995. Changes: selected KR ADM1/2/3 records with Korean aliases, simplified names and parent names, coordinates, IDs and source modification date, converted into gzip-compressed CSV (`scripts/build_places.py`). 3,640 records. Not authoritative, may be outdated/incomplete; no affiliation or endorsement.
 
 ## 확인 및 한계
-- 설치된 휠의 라이선스와 버전을 확인했습니다. 현재 외부 실행 의존성 세 패키지의 라이선스 사본은 `licenses/`에 보관합니다. Python/Tk 자체 또는 실행 바이너리는 배포하지 않습니다. 향후 EXE·설치 프로그램은 별도 라이선스/보안 검토가 필요합니다.
+- 설치된 휠의 라이선스와 버전을 확인했습니다. 현재 외부 실행 의존성 세 패키지의 라이선스 사본은 `licenses/`에 보관합니다. 소스 트리에 Python 실행 환경을 넣지 않습니다. v0.5.0부터 Windows 설치 파일에는 아래 별도 조건이 적용됩니다.
 - KASI 자료의 절입/음양력 사실값 일부만 검증용 숫자로 사용했으며 교재·보고서·영상·상업적 이용이 제한된 원문/이미지 등은 포함하지 않습니다.
 - [대한민국 저작권법](https://www.law.go.kr/LSW/lsInfoP.do?lsId=000798), [Codex 리뷰 지침](https://developers.openai.com/blog/custom-code-review-rules-for-codex). 적법성에 대한 최종 법률 보증은 아닙니다.
 
@@ -25,7 +25,7 @@ Data sourced from [GeoNames](https://www.geonames.org/), licensed under [Creativ
 ## v0.3.0 마스코트와 로컬 기록
 
 - `mansecalendar/momo.png`는 이 프로젝트용으로 OpenAI 이미지 생성 도구에 텍스트 설명만 입력해 만든 가상의 꼬마 도사입니다. 실물 사진, 외부 그림·로고, 사용자의 개인정보를 제공하지 않았습니다. 생성된 PNG를 배포 크기로 축소했으며 Tk가 같은 자산으로 창 아이콘을 만듭니다. 프로젝트가 허락할 수 있는 권리 범위에서 기존 MIT 조건으로 사용·수정·재배포할 수 있습니다. 생성물의 독점권이나 제3자 권리 부재를 보증하지 않습니다.
-- SQLite는 설치된 Python의 표준 `sqlite3` 모듈로 사용합니다. 추가 런타임이나 바이너리를 배포하지 않습니다. 예시 화면은 임시 DB에 합성 명식만 넣어 캡처했습니다.
+- SQLite는 설치된 Python의 표준 `sqlite3` 모듈로 사용합니다. 이 버전의 소스판은 추가 런타임이나 바이너리를 배포하지 않습니다. 예시 화면은 임시 DB에 합성 명식만 넣어 캡처했습니다.
 - 개인의 `local_data` 평문 기록과 별도 키 파일은 공개 배포물이나 MIT 라이선스 대상에 포함되지 않습니다. GitHub에 공유하지 마세요. 앱 종료 후 저장 폴더 전체를 보호된 곳에 백업·복구하고, 목록에서 한 건씩 확인 후 삭제하세요. 외부 복사본은 별도 삭제가 필요합니다. [보관 및 복구 안내](README.md#내-pc에-저장하고-다시-열기)
 
 ## v0.3.2 개인정보 처리 범위
@@ -45,3 +45,10 @@ GUI에서 KASI 비교를 선택한 경우 공공데이터포털 API에 인증키
 ## v0.4.1 표 표시와 화면 예시
 
 [네 표를 함께 보는 화면](docs/gui-fhd-charts.png)은 이 프로젝트의 Windows/Tk 창에 합성 명식과 고정한 조회 시각을 사용해 캡처했습니다. 외부 화면이나 글꼴 파일을 포함하지 않습니다. 기존 실행 의존성, 자체 코드의 MIT 조건과 GeoNames 지명 데이터의 CC BY 4.0 고지를 유지합니다.
+
+## v0.5.0 Windows 11 x64 설치판
+
+- [Windows 구성품과 권리 고지](https://github.com/maimomohali/mansecalendar/blob/windows/setup-0.5.0/docs/WINDOWS_NOTICES.md)는 설치 폴더의 `WINDOWS_NOTICES.md`에서도 읽을 수 있습니다. `LICENSE`, 이 문서 및 `licenses/`의 원문 사본을 함께 유지하세요.
+- 첫 화면의 동자 PNG를 그대로 사용해 16~256픽셀의 아이콘을 만들었습니다. 앱과 설치 프로그램의 아이콘에 같은 그림을 씁니다. 새 글꼴이나 외부 아이콘을 포함하지 않습니다.
+- Python 배포본 안의 Microsoft 구성 요소는 Windows용 별도 사용 조건을 따릅니다. 설치 전에 조건을 확인하세요. 앱 코드의 MIT 및 GeoNames의 CC BY 4.0을 다른 구성품에 일괄 적용하지 않습니다.
+- 이 설치판은 게시자가 코드 서명하지 않았습니다. 공개 소스와 배포 절차, 파일 확인 방법은 [프로젝트](https://github.com/maimomohali/mansecalendar)에서 제공합니다. 개인 기록이나 인증키를 설치 파일에 넣지 않습니다.

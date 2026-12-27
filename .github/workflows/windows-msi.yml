@@ -1,0 +1,53 @@
+name: Windows MSI
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare isolated official CPython 3.13.17 x64
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP python.zip
+          $base = Join-Path $env:RUNNER_TEMP python31317
+          $venv = Join-Path $env:RUNNER_TEMP momo-venv
+          Invoke-WebRequest 'https://www.python.org/ftp/python/3.13.17/python-3.13.17-amd64.zip' -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne 'b26ca4b4ee51e157836049934d2b8eabd55939be296f3130254251b6df96ec2f') {
+            throw 'Python archive checksum mismatch.'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $base
+          & "$base\python.exe" -I -m venv $venv
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "$venv\Scripts" >> $env:GITHUB_PATH
+      - run: python -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes -r requirements-windows-build.txt
+      - run: python -m pip check
+      - run: python -m unittest discover -s tests -v
+      - run: python -m tests.gui_smoke
+      - run: python -m tests.privacy_audit
+      - name: Offline CLI with synthetic input
+        shell: pwsh
+        run: |
+          $result = python -m mansecalendar --calendar lunar --date 20230201 --leap --time 1440 --sex female --longitude 127 --verify off | ConvertFrom-Json
+          if ($LASTEXITCODE -or $result.kasi_verification.status -ne 'not_requested' -or
+              $result.calculation_rule_version -ne 'true_solar_zi23_v1' -or
+              $result.daewoon.periods.Count -ne 12) { throw 'Offline calculation failed.' }
+      - run: python -m scripts.windows_build
+      - name: Install, launch both shortcuts, uninstall and reinstall
+        shell: pwsh
+        run: |
+          $msi = @(Get-ChildItem -LiteralPath dist -File -Filter *.msi)
+          if ($msi.Count -ne 1) { throw 'Expected exactly one installer.' }
+          ./tests/windows_install.ps1 -Msi $msi[0].FullName
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x64
+          path: dist/MomoManseCalendar-Setup-*.msi
+          if-no-files-found: error
+          retention-days: 7

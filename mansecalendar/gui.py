@@ -848,7 +848,10 @@ class App:
             if len(self.hits)==1: self.selection.current(0)
             else: self.selection.set("")
             if not self.hits: messagebox.showinfo("검색 결과","일치하는 행정구역 없음. 경도를 직접 입력해 주세요.",parent=self.root)
-        except Exception as e: messagebox.showerror("검색 오류",str(e),parent=self.root)
+        except ValueError as exc:
+            messagebox.showerror("검색 오류", str(exc), parent=self.root)
+        except Exception:
+            messagebox.showerror("검색 오류", "지명 자료를 읽을 수 없습니다. 앱 설치 상태를 확인하세요.", parent=self.root)
 
     def start(self):
         if self.busy or self.page!=2: return
@@ -922,16 +925,19 @@ class App:
                 v=r["kasi_verification"]
                 if v["status"]=="expired":
                     messagebox.showwarning("API 인증키 만료",v["reason"],parent=self.root)
-            except Exception as e:
+            except Exception as exc:
                 self.corrected.set("계산을 완료하지 못했습니다.")
-                messagebox.showerror("계산 오류",str(e),parent=self.root)
+                message = str(exc) if isinstance(exc, ValueError) else "입력값과 앱 설치 상태를 확인하세요."
+                messagebox.showerror("계산 오류", message, parent=self.root)
         self.root.after(80,receive)
 
     def close(self):
         self.executor.shutdown(wait=False,cancel_futures=True)
         self.root.destroy()
 
-def run():
+def run(*, on_callback_error=None):
     root=tk.Tk()
+    if on_callback_error is not None:
+        root.report_callback_exception = on_callback_error
     App(root)
     root.mainloop()
