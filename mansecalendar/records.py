@@ -106,6 +106,21 @@ def decode(payload):
         raise RecordError("저장된 명식이 손상되었거나 지원하지 않는 버전입니다.") from None
 
 
+def same_chart_key(data):
+    """Compare calculation inputs and outcomes, never infer personal identity."""
+    r = data["result"]
+    luck = r["daewoon"]
+    return (
+        datetime.fromisoformat(r["civil_birth"]), r["utc_offset_minutes"],
+        data["input"]["sex"], r["longitude_east"], r["latitude_north"],
+        r["calculation_rule_version"],
+        tuple(r["pillars"][k]["hanja"] for k in ("hour", "day", "month", "year")),
+        luck["direction"],
+        tuple((p["hanja"], p["start_civil_approx"], p["start_age_months_floor"])
+              for p in luck["periods"]),
+    )
+
+
 class Records:
     def __init__(self, path=DEFAULT_PATH):
         self.path = Path(path).absolute()
@@ -132,19 +147,24 @@ class Records:
         except (OSError, sqlite3.Error):
             raise RecordError("저장 DB를 열거나 처리할 수 없습니다. 권한·잠금·손상 여부를 확인하세요.") from None
 
-    def summaries(self):
+    def _read_all(self):
         try:
             self.path.stat()
         except FileNotFoundError:
-            return []
+            return
         except OSError:
             raise RecordError("저장 경로에 접근할 수 없습니다.") from None
         with self.connect("ro") as db:
-            rows = []
             for key, raw, digest in db.execute("SELECT id,payload,digest FROM records ORDER BY rowid DESC"):
-                data = self.checked(key, raw, digest)
-                rows.append((key, data["input"], data["saved"]))
-            return rows
+                yield key, self.checked(key, raw, digest)
+
+    def summaries(self):
+        return [(key, data["input"], data["saved"]) for key, data in self._read_all()]
+
+    def duplicates(self, pending):
+        target = same_chart_key(pending)
+        return [(data["input"]["name"], data["saved"]) for _, data in self._read_all()
+                if same_chart_key(data) == target]
 
     @staticmethod
     def checked(key, raw, digest):

@@ -58,6 +58,37 @@ class Storage(unittest.TestCase):
         self.store.delete(a)
         self.assertEqual([row[0] for row in self.store.summaries()], [b])
 
+    def test_read_only_duplicates_across_calendars(self):
+        self.assertFalse(self.store.duplicates(self.sample))
+        self.assertFalse(self.path.parent.exists())
+        key = self.store.save(self.sample)
+        before = self.path.read_bytes()
+        solar = calculate(from_input("2023-03-22", "1440"), "female", 127.0)
+        solar["kasi_verification"] = {"status": "not_requested"}
+        other = snapshot(dict(self.info, name="다른 별명", cal="양력", leap="", date="2023-03-22"),
+                         solar, tables(solar))
+        self.assertEqual(self.store.duplicates(other), [(self.info["name"], self.store.get(key)["saved"])])
+        self.assertEqual(before, self.path.read_bytes())
+
+    def test_identical_characters_are_insufficient(self):
+        from copy import deepcopy
+        self.store.save(self.sample)
+        for field, value in (("civil_birth", "2023-03-23T14:40:00"),
+                             ("civil_birth", "2023-03-22T14:41:00"), ("utc_offset_minutes", 480),
+                             ("longitude_east", 127.00001), ("latitude_north", 37.0),
+                             ("sex", "남"), ("calculation_rule_version", "another")):
+            with self.subTest(field=field):
+                candidate = deepcopy(self.sample)
+                candidate["input" if field == "sex" else "result"][field] = value
+                self.assertFalse(self.store.duplicates(candidate))
+        for key in ("pillars", "daewoon"):
+            candidate = deepcopy(self.sample)
+            if key == "pillars":
+                candidate["result"][key]["hour"]["hanja"] = "甲子"
+            else:
+                candidate["result"][key]["direction"] = "reverse"
+            self.assertFalse(self.store.duplicates(candidate))
+
     def test_bad_database_and_bad_version(self):
         self.path.parent.mkdir()
         self.path.write_bytes(b"not a database")
@@ -75,7 +106,7 @@ class Storage(unittest.TestCase):
         key = self.store.save(self.sample)
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute("UPDATE records SET payload='{}'")
-        for action in (self.store.summaries, lambda: self.store.get(key)):
+        for action in (self.store.summaries, lambda: self.store.get(key), lambda: self.store.duplicates(self.sample)):
             with self.assertRaises(RecordError):
                 action()
         self.sample["result"]["schema_version"] = "unknown"

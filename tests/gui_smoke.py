@@ -1,10 +1,11 @@
 """Run on Windows desktop or a runner with GUI display; no network or key."""
 import time
 from pathlib import Path
+from datetime import datetime
 from tempfile import TemporaryDirectory
 from mansecalendar.records import Records
 import tkinter as tk
-from mansecalendar.gui import App
+from mansecalendar.gui import App, DuplicateDialog
 from mansecalendar.chart import COLORS
 from mansecalendar.__main__ import main as launch
 from mansecalendar.verification import EXPIRED_REASON
@@ -17,6 +18,25 @@ def wait_for(root, predicate, timeout=10):
         if predicate(): return
         time.sleep(0.02)
     raise RuntimeError("GUI did not produce expected result")
+
+def answer_duplicate(app, separate):
+    """Drive the real modal dialog, allowing Tk to finish its visibility wait."""
+    observed = []
+
+    def choose():
+        dialog = app.root.grab_current()
+        if isinstance(dialog, DuplicateDialog):
+            observed.extend(dialog.matches)
+            (dialog.separate_btn if separate else dialog.cancel_btn).invoke()
+        else:
+            app.root.after(20, choose)
+
+    timer = app.root.after(50, choose)
+    app.save_btn.invoke()
+    app.root.after_cancel(timer)
+    assert observed
+    return observed
+
 
 def saved_flow(app, records):
     root = app.root
@@ -81,22 +101,35 @@ def saved_flow(app, records):
         original = app.corrected.get()
         app.save_btn.invoke()
         app.save_btn.invoke()
+        assert app.save_btn.cget("text") == "저장 완료"
         assert len(records.summaries()) == 1
         app.btn.invoke()
         wait_for(root, lambda: not app.busy)
-        app.save_btn.invoke()
+        before = records.path.read_bytes()
+        matches = answer_duplicate(app, False)
+        assert matches == [("합성 새싹", records.summaries()[0][2])]
+        assert before == records.path.read_bytes() and app.save_btn.instate(["!disabled"])
+        # Identical display fields, including save time, must still identify one row.
+        with patch("mansecalendar.records.datetime", wraps=datetime) as clock:
+            clock.now.return_value = datetime.fromisoformat(matches[0][1])
+            answer_duplicate(app, True)
+        assert app.save_btn.cget("text") == "저장 완료"
     assert b"synthetic.external" not in records.path.read_bytes()
     assert b"dummy-session" not in records.path.read_bytes()
     app.home_btn.invoke()
     assert "2건" in app.count.get()
     app.list_btn.invoke()
     first, second = app.tree.get_children()
+    assert first != second and len(app.tree["columns"]) == 4
+    assert app.tree.item(first, "values") == app.tree.item(second, "values")
+    assert first[:8] not in str(app.tree.item(first, "values"))
     app.tree.selection_set(first)
     before = records.path.read_bytes()
     with patch("mansecalendar.gui.calculate") as calc, patch("mansecalendar.gui.verify") as verify, \
          patch("mansecalendar.gui.tables") as classify:
         app.open_btn.invoke()
         assert app.page == 4 and app.corrected.get() == original
+        assert first[:8] not in app.summary.get() and "ID" not in app.summary.get()
         assert all(s in app.summary.get() for s in ("합성 새싹", "윤달", "20230201", "1440", "불일치", "저장"))
         assert not app.actions.winfo_manager() and not app.inputs.winfo_manager()
         calc.assert_not_called()
@@ -105,8 +138,9 @@ def saved_flow(app, records):
     assert before == records.path.read_bytes()
     app.return_btn.invoke()
     app.tree.selection_set(first)
-    with patch("mansecalendar.gui.messagebox.askyesno", return_value=False):
+    with patch("mansecalendar.gui.messagebox.askyesno", return_value=False) as confirm:
         app.delete_btn.invoke()
+        assert first[:8] not in str(confirm.call_args) and "ID" not in str(confirm.call_args)
     assert len(records.summaries()) == 2
     with patch("mansecalendar.gui.messagebox.askyesno", return_value=True):
         app.delete_btn.invoke()
@@ -300,4 +334,6 @@ def main():
         tmp.cleanup()
 
 if __name__=="__main__":
+    import subprocess, sys
+    subprocess.run([sys.executable, "-m", "tests.privacy_audit"], check=True, timeout=90)
     main()

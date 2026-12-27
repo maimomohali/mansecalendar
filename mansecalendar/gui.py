@@ -1,7 +1,7 @@
 """Windows-friendly Tk GUI. Calendar math and verification shared with CLI."""
 import re
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog, font
+from tkinter import ttk, messagebox, filedialog, font, simpledialog
 from pathlib import Path
 from . import __version__
 from .records import Records, RecordError, STATUS, snapshot
@@ -48,6 +48,50 @@ def lunar_choices(day):
     regular, leap = valid(day, False), valid(day, True)
     repeated = leap or (regular and valid(day[:-2] + "01", True))
     return regular, leap, repeated
+
+
+class DuplicateDialog(simpledialog.Dialog):
+    """No action writes data here. Only the explicit save button returns True."""
+    def __init__(self, parent, matches, family):
+        self.matches = matches
+        self.family = family
+        super().__init__(parent, "같은 명식 확인")
+
+    def body(self, master):
+        master.configure(bg=PAPER, padx=12, pady=10)
+        ttk.Label(master, text=f"같은 출생 정보와 명식이 {len(self.matches)}건 있습니다.",
+                  font=(self.family, 13, "bold"), foreground=TEAL).pack(anchor="w", pady=(0, 8))
+        box = ttk.Frame(master)
+        box.pack(fill="x")
+        rows = tk.Listbox(box, font=(self.family, 11), width=38, height=min(4, len(self.matches)),
+                          background=BG, foreground=INK, relief="flat", exportselection=False)
+        for name, saved in self.matches:
+            rows.insert("end", f"{saved[:19].replace('T', ' ')}    {name}")
+        y = ttk.Scrollbar(box, command=rows.yview)
+        x = ttk.Scrollbar(box, orient="horizontal", command=rows.xview)
+        rows.configure(xscrollcommand=x.set, yscrollcommand=y.set)
+        rows.grid(row=0, column=0, sticky="ew")
+        box.columnconfigure(0, weight=1)
+        if len(self.matches) > 4:
+            y.grid(row=0, column=1, sticky="ns")
+        if any(len(name) > 8 for name, _ in self.matches):
+            x.grid(row=1, column=0, sticky="ew")
+        ttk.Label(master, text="별도로 저장하면 기존 기록을 그대로 두고 새 기록을 만듭니다.\n"
+                  "이름이나 별명을 바꾸려면 취소 후 이전 단계에서 수정하고 다시 계산하세요.",
+                  wraplength=min(self.parent.winfo_width()-90, self.winfo_pixels("320p")),
+                  foreground=MUTED).pack(anchor="w", pady=(10, 0))
+
+    def buttonbox(self):
+        bar = ttk.Frame(self, padding=10)
+        bar.pack(fill="x")
+        self.cancel_btn = ttk.Button(bar, text="취소", command=self.cancel)
+        self.cancel_btn.pack(side="left")
+        self.separate_btn = ttk.Button(bar, text="별도로 저장", style="Primary.TButton", command=self.ok)
+        self.separate_btn.pack(side="right")
+        self.bind("<Escape>", self.cancel)
+
+    def apply(self):
+        self.result = True
 
 
 class App:
@@ -101,7 +145,8 @@ class App:
             style.map(name, background=[("active", PALE)], indicatorbackground=[("selected", "#86dace")])
         style.configure("TButton", padding=(12, 6), width=-5, font=self.bold, background=BG)
         style.configure("Primary.TButton", background=TEAL, foreground=PAPER)
-        style.map("Primary.TButton", background=[("disabled", MUTED), ("pressed", INK), ("active", "#00554f")])
+        style.map("Primary.TButton", foreground=[("disabled", PAPER)],
+                  background=[("disabled", MUTED), ("pressed", INK), ("active", "#00554f")])
 
         # Keep the form at its natural width. Small screens can scroll both axes.
         self.view = tk.Canvas(root, background=BG, highlightthickness=0)
@@ -154,6 +199,20 @@ class App:
         root.geometry(f"{min(self.width+90, sw)}x{min(round(720*unit), sh)}")
         root.protocol("WM_DELETE_WINDOW", self.close)
 
+    def privacy_notice(self, parent):
+        box = tk.Frame(parent, bg=PALE, padx=14, pady=9)
+        box.pack(fill="x", pady=(6, 8))
+        for text, color, weight in (
+            ("앱은 명식을 저장·조회·삭제할 때 외부로 전송하지 않습니다.", TEAL, "bold"),
+            ("직접 저장한 명식만 이 PC의 앱 폴더에 평문으로 기록합니다. 공용 PC에서는 주의하세요.\n"
+             "폴더 동기화·파일 공유·백업은 앱과 별개입니다.", INK, "normal"),
+            ("계산 시 KASI 비교를 선택하면 공공데이터포털 API에 인증키와 양력 날짜(최대 2개)를 보냅니다.\n"
+             "이름·출생시각·주소·성별·명식 결과는 보내지 않습니다.", MUTED, "normal"),
+        ):
+            tk.Label(box, text=text, bg=PALE, fg=color, font=(self.family, 10, weight),
+                     anchor="w", justify="left", wraplength=self.width-65).pack(fill="x")
+        return box
+
     def build_home(self, unit):
         art = tk.PhotoImage(file=str(Path(__file__).with_name("momo.png")))
         self.icon = art.subsample(9)
@@ -177,25 +236,26 @@ class App:
         self.list_btn.pack(side="left", expand=True, fill="x", padx=(5, 0), ipady=6)
         guide = self.card(self.home, "이용 안내")
         for i, line in enumerate(("생년월일과 현지 시각을 입력하세요. 이름은 저장할 때만 필요합니다.",
-                                  "성별과 출생지를 선택한 뒤 만세력을 계산하세요.",
-                                  "결과는 직접 저장할 때만 이 PC에 평문으로 남습니다."), 1):
+                                  "성별과 출생지를 선택한 뒤 만세력을 계산하세요."), 1):
             ttk.Label(guide, text=f"{i:02}    {line}", font=self.font, wraplength=self.width-65).grid(
                 row=i, column=0, columnspan=2, sticky="w", pady=3)
         self.count = tk.StringVar()
         ttk.Label(guide, textvariable=self.count, foreground=TEAL, font=self.bold,
                   wraplength=self.width-65).grid(row=4, column=0, columnspan=2, sticky="w", pady=(12, 0))
 
+        self.home_privacy = self.privacy_notice(self.home)
+
     def build_list(self, unit):
         ttk.Style(self.root).configure("Treeview", rowheight=round(36*unit), font=self.font)
         body = ttk.Frame(self.library, padding=10)
         body.pack(fill="x", pady=10)
-        body.configure(width=self.width, height=round(350*unit))
+        body.configure(width=self.width, height=round(270*unit))
         body.grid_propagate(False)
         body.columnconfigure(0, weight=1)
         body.rowconfigure(0, weight=1)
-        cols = ("이름·별명", "생년월일", "출생 시각", "저장 일시", "기록 ID")
+        cols = ("이름·별명", "생년월일", "출생 시각", "저장 일시")
         self.tree = ttk.Treeview(body, show="headings", columns=cols, selectmode="browse", height=9)
-        for col, width in zip(cols, (121, 181, 82, 177, 90)):
+        for col, width in zip(cols, (155, 192, 99, 204)):
             self.tree.heading(col, text=col)
             self.tree.column(col, width=round(width*unit), stretch=False, anchor="center")
         self.tree.grid(row=0, column=0, sticky="nsew")
@@ -204,7 +264,8 @@ class App:
         y.grid(row=0, column=1, sticky="ns")
         x.grid(row=1, column=0, sticky="ew")
         self.tree.configure(xscrollcommand=x.set, yscrollcommand=y.set)
-        self.rules(self.library, "한 건을 선택하고 조회하세요. 같은 이름과 날짜는 저장 일시와 기록 ID로 구분합니다.")
+        self.rules(self.library, "출생 시각과 저장 일시를 확인한 뒤 한 건을 선택하세요. 최근 저장한 기록이 위에 있습니다.")
+        self.list_privacy = self.privacy_notice(self.library)
         self.delete_btn = ttk.Button(self.library, text="선택 삭제", command=self.delete_record)
         self.delete_btn.pack(side="left", anchor="n")
         self.open_btn = ttk.Button(self.library, text="선택한 명식 조회", command=self.open_record,
@@ -247,11 +308,11 @@ class App:
         self.tree.delete(*self.tree.get_children())
         metrics = font.Font(root=self.root, font=self.font)
         name_width = max(metrics.measure(info["name"]) for _, info, _ in rows)
-        self.tree.column("이름·별명", width=max(name_width + 18, round(self.width * 0.17)))
+        self.tree.column("이름·별명", width=max(name_width + 18, round(self.width * 0.22)))
         for key, info, saved in rows:
             date = f"{info['cal']} {info['leap']} {info['date']}".replace("  ", " ")
             self.tree.insert("", "end", iid=key, values=(info["name"], date, info["time"],
-                             saved[:19].replace("T", " "), key[:8]))
+                             saved[:19].replace("T", " ")))
         self.show_page(3)
 
     def selected(self):
@@ -264,8 +325,8 @@ class App:
         key = self.selected()
         if not key:
             return
-        label = self.tree.set(key, "이름·별명")
-        if messagebox.askyesno("명식 삭제", f"{label} · 기록 {key[:8]} 한 건을 삭제할까요? 되돌릴 수 없습니다.",
+        details = "  ·  ".join(self.tree.set(key, col) for col in self.tree["columns"])
+        if messagebox.askyesno("명식 삭제", f"{details}\n선택한 한 건을 삭제할까요? 되돌릴 수 없습니다.",
                                default="no", parent=self.root):
             try:
                 self.records.delete(key)
@@ -281,7 +342,7 @@ class App:
             data = self.records.get(key)
             self.show_page(4)
             self.present(data["input"], data["result"], data["charts"],
-                         f"저장 {data['saved'].replace('T', ' ')}   ·   v{data['app']}   ·   ID {key[:8]}")
+                         f"저장 {data['saved'].replace('T', ' ')}   ·   v{data['app']}")
         except (RecordError, ValueError, KeyError, IndexError, TypeError, AttributeError):
             self.show_page(3)
             messagebox.showerror("조회 오류", "기록을 읽을 수 없습니다. DB 형식과 손상 여부를 확인하세요.",
@@ -314,13 +375,23 @@ class App:
     def save_record(self):
         if self.page != 2 or self.busy or not self.pending:
             return
+        pending = self.pending
+        self.save_btn.configure(state="disabled")
         try:
-            key = self.records.save(self.pending)
+            matches = self.records.duplicates(pending)
+            if matches and not DuplicateDialog(self.root, matches, self.family).result:
+                return
+            if self.page != 2 or self.pending is not pending:
+                return
+            self.records.save(pending)
+            self.pending = None
         except RecordError as exc:
             messagebox.showerror("저장 오류", str(exc), parent=self.root)
             return
-        self.pending = None
-        self.save_btn.configure(state="disabled", text=f"저장 완료 · {key[:8]}")
+        finally:
+            if self.pending is pending:
+                self.save_btn.configure(state="normal")
+        self.save_btn.configure(state="disabled", text="저장 완료")
         self.exit_btn.configure(text="종료")
 
     def toggle_key(self, *_):
@@ -467,7 +538,7 @@ class App:
         self.lon_entry = self.entry(row, self.lon, 10, 14)
         ttk.Label(row, text="위도 N (선택)  ").pack(side="left")
         self.lat_entry = self.entry(row, self.lat, 10, 14)
-        ttk.Checkbutton(card, text="KASI 음양력·일진 비교 (선택, 공공데이터포털 인증키 필요)",
+        ttk.Checkbutton(card, text="KASI 음양력·일진 비교 (선택 시 인증키와 양력 날짜 최대 2개 전송)",
                         variable=self.check).grid(row=6, column=0, columnspan=2, sticky="w", pady=(8, 0))
         keys = ttk.Frame(card)
         keys.grid(row=7, column=0, columnspan=2, sticky="w", pady=4)
@@ -495,9 +566,9 @@ class App:
         result.pack(anchor="w", pady=(0, 8))
         ttk.Label(output, textvariable=self.summary, foreground=MUTED,
                   wraplength=self.width-40).pack(anchor="w")
+        self.result_privacy = self.privacy_notice(output)
         self.actions = ttk.Frame(output)
-        ttk.Label(self.actions, text="저장을 누르면 이 PC의 앱 폴더에 평문으로 저장됩니다.\n"
-                  "local_data/saju_records.sqlite3  ·  공용 PC에서는 별명을 권장합니다.",
+        ttk.Label(self.actions, text="저장 위치  ·  앱 폴더 / local_data/saju_records.sqlite3",
                   font=(self.family, 10), foreground=MUTED, wraplength=self.width-50).pack(anchor="w")
         self.save_btn = ttk.Button(self.actions, text="만세력 저장", style="Primary.TButton",
                                    command=self.save_record, state="disabled")

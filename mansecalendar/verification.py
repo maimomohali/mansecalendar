@@ -3,7 +3,7 @@ import ctypes
 from datetime import date
 from pathlib import Path
 import re
-from urllib.request import urlopen, Request
+from urllib.request import build_opener, HTTPRedirectHandler, Request
 from urllib.error import HTTPError
 from urllib.parse import urlencode, unquote
 from xml.etree import ElementTree as ET
@@ -42,6 +42,16 @@ def api_key(path=None):
         raise ValueError("인증키 파일 형식 오류. 한 줄에 키만 넣으세요.")
     # Portal may show encoded or decoded key; exactly one encoding for HTTP.
     return unquote(key)
+
+class _NoRedirect(HTTPRedirectHandler):
+    # A comparison is limited to the configured portal endpoint.
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def urlopen(request, timeout):
+    return build_opener(_NoRedirect()).open(request, timeout=timeout)
+
 
 def fetch(d,key):
     q=urlencode({"serviceKey":key,"solYear":f"{d.year:04d}","solMonth":f"{d.month:02d}","solDay":f"{d.day:02d}"})
