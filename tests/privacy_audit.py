@@ -78,7 +78,26 @@ def main():
                 root.update_idletasks()
                 assert app.list_privacy.winfo_ismapped()
                 key, = app.tree.get_children()
+                hidden = ("—", "—")
+                assert app.tree.item(key, "values")[1:3] == hidden
+                app.search_entry.insert(0, "오프")
+                assert app.tree.get_children() == (key,)
                 app.tree.selection_set(key)
+                root.update()
+                assert app.tree.item(key, "values")[1:3] == hidden
+                app.reveal_btn.invoke()
+                date, time = app.tree.item(key, "values")[1:3]
+                assert date.endswith("20240101") and time == "2340"
+                app.reveal_btn.invoke()
+                assert app.tree.item(key, "values")[1:3] == hidden
+                app.search_entry.insert("end", "없음")
+                assert not app.tree.get_children()
+                app.clear_search_btn.invoke()
+                assert not app.record_search.get() and app.tree.get_children() == (key,)
+                assert app.tree.item(key, "values")[1:3] == hidden
+                assert original == path.read_bytes()
+                app.tree.selection_set(key)
+                root.update()
                 app.open_btn.invoke()
                 root.update_idletasks()
                 assert app.page == 4 and app.result_privacy.winfo_ismapped()
@@ -88,6 +107,7 @@ def main():
                 assert connections[1:] == [uri + "?mode=ro"] * 4
                 app.return_btn.invoke()
                 app.tree.selection_set(key)
+                root.update()
                 with patch.object(gui.messagebox, "askyesno", return_value=True) as confirm:
                     app.delete_btn.invoke()
                     confirm.assert_called_once()
@@ -124,7 +144,7 @@ def main():
             reader.assert_not_called()
     assert completed and not path.parent.exists()
     assert not forbidden, forbidden
-    print("GUI audit: search / calculate off / save / duplicate cancel / home / list / recall / delete / exit")
+    print("GUI audit: search / calculate off / save / duplicate cancel / home / list / filter / reveal / hide / clear / recall / delete / exit")
     print("socket.* = 0, urllib.Request = 0, http.client.* = 0, key reads = 0; duplicate + recall mode=ro")
 
 

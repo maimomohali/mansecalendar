@@ -1,5 +1,6 @@
 """Windows-friendly Tk GUI. Calendar math and verification shared with CLI."""
 import re
+from unicodedata import normalize
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog, font, simpledialog
 from pathlib import Path
@@ -48,6 +49,14 @@ def lunar_choices(day):
     regular, leap = valid(day, False), valid(day, True)
     repeated = leap or (regular and valid(day[:-2] + "01", True))
     return regular, leap, repeated
+
+
+def masked_rows(records, query):
+    """Filter on names only. Birth details never enter a collapsed Treeview row."""
+    needle = normalize("NFC", query.strip()).casefold()
+    for key, (name, _, _, saved) in records.items():
+        if needle in normalize("NFC", name).casefold():
+            yield key, (name, "—", "—", saved)
 
 
 class DuplicateDialog(simpledialog.Dialog):
@@ -246,7 +255,25 @@ class App:
         self.home_privacy = self.privacy_notice(self.home)
 
     def build_list(self, unit):
-        ttk.Style(self.root).configure("Treeview", rowheight=round(36*unit), font=self.font)
+        self.record_rows = {}
+        self.revealed_key = None
+        self.record_search = tk.StringVar()
+        bar = ttk.Frame(self.library, padding=10)
+        bar.pack(fill="x")
+        ttk.Label(bar, text="이름·별명 검색", font=self.bold).pack(side="left")
+        self.search_entry = ttk.Entry(bar, textvariable=self.record_search, font=self.font, width=16,
+                                      exportselection=False)
+        self.search_entry.pack(side="left", fill="x", expand=True, padx=10)
+        self.clear_search_btn = ttk.Button(bar, text="검색 지우기", command=self.clear_record_search)
+        self.clear_search_btn.pack(side="left")
+        self.search_count = ttk.Label(bar, foreground=TEAL, font=self.bold, anchor="e", width=14)
+        self.search_count.pack(side="right", padx=(8, 0))
+        self.search_entry.bind("<Escape>", self.clear_record_search)
+
+        self.name_font = font.Font(root=self.root, font=self.font)
+        style = ttk.Style(self.root)
+        style.configure("Treeview", rowheight=round(36*unit), font=self.font)
+        style.configure("Treeview.Heading", font=self.bold, padding=(3, 5), background=BG, foreground=INK)
         body = ttk.Frame(self.library, padding=10)
         body.pack(fill="x", pady=10)
         body.configure(width=self.width, height=round(270*unit))
@@ -264,13 +291,84 @@ class App:
         y.grid(row=0, column=1, sticky="ns")
         x.grid(row=1, column=0, sticky="ew")
         self.tree.configure(xscrollcommand=x.set, yscrollcommand=y.set)
-        self.rules(self.library, "출생 시각과 저장 일시를 확인한 뒤 한 건을 선택하세요. 최근 저장한 기록이 위에 있습니다.")
-        self.list_privacy = self.privacy_notice(self.library)
-        self.delete_btn = ttk.Button(self.library, text="선택 삭제", command=self.delete_record)
-        self.delete_btn.pack(side="left", anchor="n")
-        self.open_btn = ttk.Button(self.library, text="선택한 명식 조회", command=self.open_record,
+        self.no_results = ttk.Label(self.tree, text="일치하는 이름이나 별명이 없습니다.", foreground=MUTED)
+        actions = tk.Frame(self.library, bg=BG)
+        actions.pack(fill="x", pady=(0, 10))
+        self.reveal_btn = ttk.Button(actions, text="생년월일·시각 보기", width=19, command=self.toggle_birth)
+        self.reveal_btn.pack(side="left")
+        self.delete_btn = ttk.Button(actions, text="선택 삭제", command=self.delete_record)
+        self.delete_btn.pack(side="right")
+        self.open_btn = ttk.Button(actions, text="선택한 명식 조회", command=self.open_record,
                                   style="Primary.TButton")
-        self.open_btn.pack(side="right", anchor="n")
+        self.open_btn.pack(side="left", padx=8)
+        self.rules(self.library, "최근 저장한 순서입니다. 한 건을 선택한 뒤 ‘생년월일·시각 보기’를 누르세요.\n"
+                   "선택이나 검색어를 바꾸면 출생 정보가 다시 가려집니다.")
+        self.list_privacy = self.privacy_notice(self.library)
+        # In short or scaled windows keep the row actions within reach.
+        def fit_list(event):
+            controls = sum(w.winfo_reqheight() for w in (self.header, bar, actions))
+            available = event.height - controls - 72  # outer margins and row spacing
+            body.configure(height=max(round(170*unit), min(round(270*unit), available)))
+
+        self.view.bind("<Configure>", fit_list, add="+")
+        self.tree.bind("<<TreeviewSelect>>", self.record_selection_changed)
+        self.record_search.trace_add("write", self.filter_records)
+
+    def clear_record_search(self, event=None):
+        self.record_search.set("")
+        self.search_entry.focus_set()
+
+    def filter_records(self, *_):
+        query = self.record_search.get()
+        self.revealed_key = None
+        self.tree.delete(*self.tree.get_children())
+        self.record_selection_changed()
+        count = 0
+        width = round(self.width * 0.22)
+        for key, values in masked_rows(self.record_rows, query):
+            self.tree.insert("", "end", iid=key, values=values)
+            width = max(width, self.name_font.measure(values[0]) + 18)
+            count += 1
+        self.tree.column("이름·별명", width=width)
+        if count or not query.strip():
+            self.no_results.place_forget()
+        else:
+            self.no_results.place(relx=0.5, rely=0.55, anchor="center")
+        self.tree.yview_moveto(0)
+        self.tree.xview_moveto(0)
+        label = "검색 결과" if query.strip() else "전체"
+        self.search_count.configure(text=f"{label} {count}건")
+        self.clear_search_btn.configure(state="normal" if query else "disabled")
+
+    def hide_birth(self):
+        if self.revealed_key is not None:
+            self.tree.set(self.revealed_key, "생년월일", "—")
+            self.tree.set(self.revealed_key, "출생 시각", "—")
+            self.revealed_key = None
+            self.tree.xview_moveto(0)
+        self.reveal_btn.configure(text="생년월일·시각 보기")
+
+    def record_selection_changed(self, event=None):
+        self.hide_birth()
+        state = "normal" if len(self.tree.selection()) == 1 else "disabled"
+        for button in (self.reveal_btn, self.open_btn, self.delete_btn):
+            button.configure(state=state)
+
+    def toggle_birth(self):
+        key = self.selected()
+        if not key:
+            return
+        hide = self.revealed_key == key
+        self.hide_birth()
+        if not hide:
+            _, date, time, _ = self.record_rows[key]
+            self.tree.set(key, "생년월일", date)
+            self.tree.set(key, "출생 시각", time)
+            self.revealed_key = key
+            self.tree.see(key)
+            # A long alias can push the fixed-width date/time columns out of view.
+            self.tree.xview_moveto(1)
+            self.reveal_btn.configure(text="생년월일·시각 가리기")
 
     def go_home(self):
         if self.busy:
@@ -279,7 +377,8 @@ class App:
         self.render()
         self.pending = None
         self.summary.set("")
-        self.tree.delete(*self.tree.get_children())
+        self.record_rows.clear()
+        self.record_search.set("")
         try:
             count = len(self.records.summaries())
             self.count.set(f"저장된 만세력  {count}건" if count else "저장된 만세력  0건  ·  아직 저장한 명식이 없습니다.")
@@ -300,20 +399,23 @@ class App:
         try:
             rows = self.records.summaries()
         except RecordError as exc:
+            self.go_home()
             messagebox.showerror("저장 목록 오류", str(exc), parent=self.root)
             return
         if not rows:
             self.go_home()
             return
-        self.tree.delete(*self.tree.get_children())
-        metrics = font.Font(root=self.root, font=self.font)
-        name_width = max(metrics.measure(info["name"]) for _, info, _ in rows)
-        self.tree.column("이름·별명", width=max(name_width + 18, round(self.width * 0.22)))
+        self.record_rows.clear()
         for key, info, saved in rows:
             date = f"{info['cal']} {info['leap']} {info['date']}".replace("  ", " ")
-            self.tree.insert("", "end", iid=key, values=(info["name"], date, info["time"],
-                             saved[:19].replace("T", " ")))
+            self.record_rows[key] = (info["name"], date, info["time"], saved[:19].replace("T", " "))
+        if self.page == 4:
+            self.summary.set("")
+            self.corrected.set("")
+            self.render()
+        self.filter_records()
         self.show_page(3)
+        self.search_entry.focus_set()
 
     def selected(self):
         selected = self.tree.selection()
@@ -325,7 +427,12 @@ class App:
         key = self.selected()
         if not key:
             return
-        details = "  ·  ".join(self.tree.set(key, col) for col in self.tree["columns"])
+        details = self.tree.set(key, "이름·별명")
+        if self.revealed_key == key:
+            details += f"  ·  {self.tree.set(key, '생년월일')}  {self.tree.set(key, '출생 시각')}"
+        details += f"\n저장 일시  {self.tree.set(key, '저장 일시')}"
+        if self.revealed_key != key:
+            details += "\n\n출생 정보를 확인하려면 취소 후 ‘생년월일·시각 보기’를 누르세요."
         if messagebox.askyesno("명식 삭제", f"{details}\n선택한 한 건을 삭제할까요? 되돌릴 수 없습니다.",
                                default="no", parent=self.root):
             try:
@@ -338,6 +445,7 @@ class App:
         key = self.selected()
         if not key:
             return
+        self.hide_birth()
         try:
             data = self.records.get(key)
             self.show_page(4)

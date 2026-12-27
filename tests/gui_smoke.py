@@ -124,6 +124,10 @@ def saved_flow(app, records):
     assert app.tree.item(first, "values") == app.tree.item(second, "values")
     assert first[:8] not in str(app.tree.item(first, "values"))
     app.tree.selection_set(first)
+    root.update()
+    app.reveal_btn.invoke()
+    assert app.tree.item(first, "values")[1:3] == ("음력 윤달 20230201", "1440")
+    assert app.tree.item(second, "values")[1:3] == ("—", "—")
     before = records.path.read_bytes()
     with patch("mansecalendar.gui.calculate") as calc, patch("mansecalendar.gui.verify") as verify, \
          patch("mansecalendar.gui.tables") as classify:
@@ -137,7 +141,9 @@ def saved_flow(app, records):
         classify.assert_not_called()
     assert before == records.path.read_bytes()
     app.return_btn.invoke()
+    assert not app.tree.selection() and app.tree.item(first, "values")[1:3] == ("—", "—")
     app.tree.selection_set(first)
+    root.update()
     with patch("mansecalendar.gui.messagebox.askyesno", return_value=False) as confirm:
         app.delete_btn.invoke()
         assert first[:8] not in str(confirm.call_args) and "ID" not in str(confirm.call_args)
@@ -146,6 +152,109 @@ def saved_flow(app, records):
         app.delete_btn.invoke()
     assert app.tree.get_children() == (second,)
     print("GUI key selection, stale inputs, opt-in storage, recall and delete passed")
+
+
+def search_flow(app, records):
+    """Exercise identical aliases without relying on displayed values as row IDs."""
+    tree, root = app.tree, app.root
+    app.home_btn.invoke()
+    for clock in ("0745", "1325"):
+        app.new_btn.invoke()
+        app.name.set("합성 별빛 AbC " + "별" * 30)  # 40 characters, wider than the list.
+        app.date.set("20010304")
+        app.time.set(clock)
+        app.next_btn.invoke()
+        app.sex.set("여")
+        app.mode.set("경도/위도")
+        app.lon.set("127")
+        app.btn.invoke()
+        wait_for(root, lambda: not app.busy)
+        app.save_btn.invoke()
+        app.home_btn.invoke()
+
+    def check(keys, selected=None, revealed_time=None):
+        root.update()  # Process <<TreeviewSelect>> as a user action would.
+        assert tree.get_children() == keys
+        assert tree.selection() == ((selected,) if selected else ())
+        for button in (app.reveal_btn, app.open_btn, app.delete_btn):
+            assert button.instate(["!disabled" if selected else "disabled"])
+        for key in keys:
+            values = tree.item(key, "values")
+            assert key[:8] not in str(values)
+            if key == selected and revealed_time:
+                assert values[1:3] == ("양력 20010304", revealed_time)
+            else:
+                assert values[1:3] == ("—", "—")
+
+    before = records.path.read_bytes()
+    app.list_btn.invoke()
+    newest, older, other = (row[0] for row in records.summaries())
+    matches = (newest, older)
+    check((newest, older, other))
+    app.search_entry.insert(0, "  빛 aB  ")
+    check(matches)
+    tree.selection_set(newest)
+    check(matches, newest)
+    app.reveal_btn.invoke()
+    check(matches, newest, "1325")
+    for col in ("생년월일", "출생 시각"):
+        x, _, width, _ = tree.bbox(newest, col)
+        assert 0 <= x and x + width <= tree.winfo_width()
+    tree.selection_set(older)
+    check(matches, older)
+    app.reveal_btn.invoke()
+    check(matches, older, "0745")
+    app.reveal_btn.invoke()
+    check(matches, older)
+    app.reveal_btn.invoke()
+    tree.selection_remove(older)
+    check(matches)
+    tree.selection_set(older)
+    root.update()
+    app.reveal_btn.invoke()
+    app.record_search.set("20010304")  # Search names only.
+    check(())
+    assert app.no_results.winfo_ismapped()
+    app.clear_search_btn.invoke()
+    check((newest, older, other))
+    assert not app.no_results.winfo_ismapped()
+    app.record_search.set("별빛")
+    check(matches)
+    tree.selection_set(older)
+    root.update()
+    app.reveal_btn.invoke()
+    check(matches, older, "0745")
+    app.record_search.set("별")
+    check(matches)  # A search edit must hide the row even if the same results remain.
+    app.record_search.set("별빛")
+    tree.selection_set(older)
+    root.update()
+    app.open_btn.invoke()
+    assert app.page == 4 and "0745" in app.summary.get()
+    app.return_btn.invoke()
+    check(matches)
+    assert app.record_search.get() == "별빛"
+    assert not app.summary.get() and not app.corrected.get() and not app.output.get("1.0", "end-1c")
+    tree.selection_set(older)
+    root.update()
+    with patch("mansecalendar.gui.messagebox.askyesno", return_value=False) as confirm:
+        app.delete_btn.invoke()
+        confirm.assert_called_once()
+        assert "20010304" not in str(confirm.call_args) and "0745" not in str(confirm.call_args)
+    assert before == records.path.read_bytes()
+    with patch("mansecalendar.gui.messagebox.askyesno", return_value=True):
+        app.delete_btn.invoke()
+        check((newest,))
+        tree.selection_set(newest)
+        root.update()
+        app.delete_btn.invoke()
+        check(())
+    assert app.record_search.get() == "별빛"
+    app.home_btn.invoke()
+    assert not app.record_search.get()
+    app.list_btn.invoke()
+    check((other,))
+    print("GUI alias search, single-row reveal, filtered recall and deletion passed")
 
 
 def main():
@@ -310,11 +419,16 @@ def main():
         print("GUI expired key alert passed")
         assert app.save_btn.instate(["disabled"]) and not records.path.exists()
         saved_flow(app, records)
+        search_flow(app, records)
     finally:
         app.close()
     try:
         restarted = App(tk.Tk(), records)
         assert "1건" in restarted.count.get() and not restarted.key_path.get()
+        restarted.list_btn.invoke()
+        item, = restarted.tree.get_children()
+        assert restarted.tree.item(item, "values")[1:3] == ("—", "—")
+        restarted.home_btn.invoke()
         restarted.new_btn.invoke()
         restarted.date.set("20240101")
         restarted.time.set("1200")

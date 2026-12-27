@@ -1,6 +1,33 @@
-"""Calendar choices without a display or an API key."""
+"""Calendar choices and saved-record searches without a display or an API key."""
 import unittest
-from mansecalendar.gui import lunar_choices
+from mansecalendar.gui import lunar_choices, masked_rows
+
+
+class RecordSearch(unittest.TestCase):
+    rows = {
+        "new": ("합성 봄빛", "음력 윤달 20230201", "0745", "2026-01-02"),
+        "old": ("합성 봄빛", "양력 20000101", "1630", "2026-01-01"),
+        "other": ("ABC %_[]", "양력 20240301", "1200", "2025-12-31"),
+    }
+
+    def test_mask_and_order(self):
+        self.assertEqual(list(masked_rows(self.rows, "  봄  ")), [
+            ("new", ("합성 봄빛", "—", "—", "2026-01-02")),
+            ("old", ("합성 봄빛", "—", "—", "2026-01-01")),
+        ])
+        self.assertEqual([k for k, _ in masked_rows(self.rows, "  ")], list(self.rows))
+
+    def test_names_only(self):
+        for query in ("new", "0745", "20230201", "윤달", "2026-01-02"):
+            with self.subTest(query=query):
+                self.assertEqual(list(masked_rows(self.rows, query)), [])
+
+    def test_literal_and_normalized_matches(self):
+        for query in ("aBc", "%", "_", "[]"):
+            with self.subTest(query=query):
+                self.assertEqual([k for k, _ in masked_rows(self.rows, query)], ["other"])
+        # A pasted Hangul syllable can arrive as its individual Unicode jamo.
+        self.assertEqual([k for k, _ in masked_rows(self.rows, "\u1107\u1169\u11b7")], ["new", "old"])
 
 
 class LunarChoices(unittest.TestCase):
