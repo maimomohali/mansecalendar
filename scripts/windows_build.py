@@ -1,7 +1,9 @@
-"""Build the Windows desktop MSI in a fresh staging directory."""
+"""Build the Windows desktop MSI or a complete runnable EXE folder."""
+import argparse
 import filecmp
 import hashlib
 from importlib.metadata import distribution, version
+from itertools import count
 import os
 from pathlib import Path
 import shutil
@@ -145,21 +147,53 @@ def include_notices(app: Path):
     shutil.copyfile(packager.locate_file(notice), folder / "PyInstaller-COPYING.txt")
 
 
-def main():
+def export_exe(app: Path, dist: Path) -> Path:
+    # Publish only a complete copy. Never merge with an existing app or its records.
+    with TemporaryDirectory(dir=dist, prefix=".momo-exe-") as directory:
+        staged = Path(directory) / APP
+        shutil.copytree(app, staged)
+        for number in count(1):
+            target = dist / (APP if number == 1 else f"{APP}-{number}")
+            if os.path.lexists(target):
+                continue
+            try:
+                return staged.rename(target)
+            except FileExistsError:  # Another Windows build claimed this name.
+                continue
+
+
+def export_msi(msi: Path, dist: Path) -> str:
+    # Stage on the destination volume, even if TEMP is on another drive.
+    with TemporaryDirectory(dir=dist, prefix=".momo-msi-") as directory:
+        staged = Path(directory) / msi.name
+        shutil.copyfile(msi, staged)
+        with staged.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        staged.replace(dist / msi.name)
+        return digest
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--exe", action="store_true", help="Export a new runnable folder instead of an MSI.")
+    args = parser.parse_args(argv)
     with TemporaryDirectory(prefix="momo-build-") as directory:
         work = Path(directory)
         app, icon = freeze(work)
         include_notices(app)
+        dist = ROOT / "dist"
+        dist.mkdir(exist_ok=True)
+        if args.exe:
+            output = export_exe(app, dist)
+            print("EXE_FOLDER=" + output.name)
+            return
+
         from scripts import windows_msi
 
         msi = work / f"{APP}-Setup-{VERSION}.msi"
         windows_msi.build(msi, app, icon, VERSION)
-        destination = ROOT / "dist" / msi.name
-        destination.parent.mkdir(exist_ok=True)
-        shutil.copyfile(msi, destination)
-        with destination.open("rb") as stream:
-            digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        print(f"SHA256 ({destination.name}) = {digest}")
+        digest = export_msi(msi, dist)
+        print(f"SHA256 ({msi.name}) = {digest}")
 
 
 if __name__ == "__main__":

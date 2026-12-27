@@ -84,7 +84,14 @@ jobs:
           } finally {
             if (-not $app.HasExited) { $app.Kill() }
           }
-      - run: python -m scripts.windows_build
+      - name: Launch Build Manager and drive setup, tests, MSI and EXE buttons
+        shell: cmd
+        run: |
+          set "PATH=%RUNNER_TEMP%\python31317;%PATH%"
+          call Build_Manager.bat --smoke
+          if errorlevel 1 exit /b 1
+          "%RUNNER_TEMP%\python31317\python.exe" -B -m tests.build_manager_flow
+          if errorlevel 1 exit /b 1
       - name: Check out the exact previous source for a local upgrade test
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

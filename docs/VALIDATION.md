@@ -191,3 +191,12 @@ Windows x64에서 79개 단위 테스트와 의존성 검사, 오프라인 합�
 `python -m tests.windows_privacy_flow`는 합성 이전 기록의 읽기 전용 상태, 변환 취소와 동의, 재조회, 자동 종료 설정과 종료 후 파일 보존을 실제 Tk 화면에서 점검합니다. 시간 경계는 시험용 시계로 확인했습니다. 실제 절전 복귀·Windows 기본 대화상자와 모든 배율은 확인하지 않았습니다. 이 대화상자들이 열려 있으면 닫을 때까지 종료 처리가 늦어질 수 있습니다.
 
 MSIX는 Windows SDK MakeAppx로 생성 후 다시 풀어 검사합니다. CI의 시험용 게시자와 패키지에서 추출한 실행 파일로는 Store 설치와 업데이트를 검증할 수 없습니다. [Store 빌드 및 검증](STORE_BUILD.md)과 [설치 및 업그레이드 CI](../tests/windows_install.ps1)를 확인하세요.
+
+## Windows 빌드 관리자 검증
+
+앱 버전은 v0.5.1입니다. 계산 규칙과 CLI 형식은 그대로입니다. 빌드 관리자는 개발용이며 설치판에 포함하지 않습니다.
+
+- `Build_Manager.bat --smoke`는 다운로드 없이 호환 Python 및 Tcl/Tk를 찾고 실제 도구 창의 버튼을 확인한 뒤 종료합니다.
+- [자동 검사](../.github/workflows/windows-msi.yml)는 새 작업 폴더에서 `python -m tests.build_manager_flow`로 한 번에 MSI 만들기, 교체 취소, 결과 폴더 열기 요청과 EXE 빌드를 확인합니다. 탐색기 호출과 교체 확인 응답은 모의 처리합니다. 생성한 MSI로 기존 설치·바로가기·제거·재설치·업그레이드 검사를 진행합니다.
+- [단위 테스트](../tests/test_build_manager.py)는 합성 입력으로 실패 시 중단, 명령 출력 비공개, 이전 결과 오인 방지와 기존 폴더 보존을 확인합니다. [출력 검사](../tests/test_windows_outputs.py)는 EXE 재빌드와 MSI 교체 실패를 재현합니다.
+- 실제 사용자 폴더, 개인 자료, 운영 인증키는 검사 대상이 아닙니다. 모든 PC의 보안 정책과 네트워크, 화면 배율을 재현할 수 없습니다. [대상 커밋의 Windows 결과](https://github.com/maimomohali/mansecalendar/actions)를 별도로 확인하세요.
