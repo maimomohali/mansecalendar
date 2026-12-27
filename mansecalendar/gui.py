@@ -6,6 +6,7 @@ from tkinter import ttk, messagebox, filedialog, font, simpledialog
 from pathlib import Path
 from . import __version__
 from .records import Records, RecordError, STATUS, snapshot
+from .idle import IdleGuard
 from concurrent.futures import ThreadPoolExecutor
 from .engine import calculate,from_input,localize,AmbiguousTimeError
 from .places import search
@@ -109,6 +110,8 @@ class App:
         self.root = root
         root.title(f"모모의 만세력  v{__version__}")
         self.records = records or Records()
+        self.legacy = False
+        self.storage_note = tk.StringVar(master=root)
         self.name = tk.StringVar()
         self.choice_text = tk.StringVar()
         self.summary = tk.StringVar()
@@ -162,9 +165,23 @@ class App:
 
         # Keep the form at its natural width. Small screens can scroll both axes.
         self.view = tk.Canvas(root, background=BG, highlightthickness=0)
-        self.view.grid(row=0, column=0, sticky="nsew")
+        self.keep_open = tk.BooleanVar(master=root, value=False)
+        self.normal_idle_text = "10분 미사용 시 자동 종료"
+        self.idle_status = tk.StringVar(master=root, value=self.normal_idle_text)
+        strip = tk.Frame(root, bg=BG, padx=14, pady=6)
+        strip.grid(row=0, column=0, columnspan=2, sticky="ew")
+        self.keep_open_btn = ttk.Checkbutton(strip, text="이번 실행 동안 자동 종료 안 함",
+                                            variable=self.keep_open, command=self.toggle_idle)
+        if self.records.msix is False:
+            self.keep_open_btn.pack(side="right")
+        else:
+            tk.Label(strip, text="공용 PC에서는 저장하지 마세요.", bg=BG, fg=MUTED,
+                     font=(self.family, 10)).pack(side="right")
+        tk.Label(strip, textvariable=self.idle_status, bg=BG, fg=TEAL,
+                 font=(self.family, 10, "bold"), anchor="w").pack(side="left")
+        self.view.grid(row=1, column=0, sticky="nsew")
         root.columnconfigure(0, weight=1)
-        root.rowconfigure(0, weight=1)
+        root.rowconfigure(1, weight=1)
         self.vertical = ttk.Scrollbar(root, command=self.view.yview)
         self.horizontal = ttk.Scrollbar(root, orient="horizontal", command=self.view.xview)
         self.view.configure(yscrollcommand=self.vertical.set, xscrollcommand=self.horizontal.set)
@@ -209,15 +226,25 @@ class App:
         self.go_home()
         root.minsize(min(self.width+60, sw), min(480, sh))
         root.geometry(f"{min(self.width+90, sw)}x{min(round(720*unit), sh)}")
+        self.idle = IdleGuard(root, self.close)
         root.protocol("WM_DELETE_WINDOW", self.close)
+
+    def toggle_idle(self):
+        self.idle.set_paused(self.records.msix is False and self.keep_open.get())
+        self.keep_open.set(self.idle.paused)
+        self.idle_status.set("자동 종료 꺼짐 · 공용 PC 주의" if self.idle.paused else self.normal_idle_text)
 
     def privacy_notice(self, parent):
         box = tk.Frame(parent, bg=PALE, padx=14, pady=9)
         box.pack(fill="x", pady=(6, 8))
+        tk.Label(box, text="공용 PC에서는 저장하지 마세요. 자리를 비울 때는 Windows + L로 잠그세요.",
+                 bg=PALE, fg=TEAL, font=(self.family, 10, "bold"), anchor="w",
+                 justify="left", wraplength=self.width-65).pack(fill="x")
+        tk.Label(box, textvariable=self.storage_note, bg=PALE, fg=INK, font=(self.family, 10),
+                 anchor="w", justify="left", wraplength=self.width-65).pack(fill="x")
         for text, color, weight in (
-            ("앱은 명식을 저장·조회·삭제할 때 외부로 전송하지 않습니다.", TEAL, "bold"),
-            ("직접 저장한 명식만 이 PC의 앱 폴더에 평문으로 기록합니다. 공용 PC에서는 주의하세요.\n"
-             "폴더 동기화·파일 공유·백업은 앱과 별개입니다.", INK, "normal"),
+            ("기본 설정에서는 10분간 사용하지 않으면 종료 1분 전에 안내합니다. 종료 시 미저장 내용은 사라집니다.",
+             INK, "normal"),
             ("계산 시 KASI 비교를 선택하면 공공데이터포털 API에 인증키와 양력 날짜(최대 2개)를 보냅니다.\n"
              "이름·출생시각·주소·성별·명식 결과는 보내지 않습니다.", MUTED, "normal"),
         ):
@@ -255,6 +282,9 @@ class App:
         ttk.Label(guide, textvariable=self.count, foreground=TEAL, font=self.bold,
                   wraplength=self.width-65).grid(row=4, column=0, columnspan=2, sticky="w", pady=(12, 0))
 
+        self.migrate_btn = ttk.Button(guide, text="기존 기록 암호화", command=self.migrate_records)
+        self.migrate_btn.grid(row=5, column=0, columnspan=2, sticky="w", pady=4)
+        self.migrate_btn.grid_remove()
         self.home_privacy = self.privacy_notice(self.home)
 
     def build_list(self, unit):
@@ -356,6 +386,8 @@ class App:
         state = "normal" if len(self.tree.selection()) == 1 else "disabled"
         for button in (self.reveal_btn, self.open_btn, self.delete_btn):
             button.configure(state=state)
+        if self.legacy:
+            self.delete_btn.configure(state="disabled")
 
     def toggle_birth(self):
         key = self.selected()
@@ -382,13 +414,47 @@ class App:
         self.summary.set("")
         self.record_rows.clear()
         self.record_search.set("")
+        self.migrate_btn.grid_remove()
+        self.legacy = False
         try:
+            self.legacy = self.records.is_legacy()
             count = len(self.records.summaries())
+            if self.legacy:
+                self.migrate_btn.grid()
+                self.storage_note.set("기존 명식은 평문으로 저장되어 있습니다. 지금은 조회만 가능합니다.\n"
+                                      "홈에서 ‘기존 기록 암호화’를 마치면 저장·삭제할 수 있습니다.")
+            else:
+                warning = ("앱을 제거하거나 초기화하면 기록이 삭제됩니다." if self.records.msix
+                           else "기존 백업이나 동기화된 사본은 별도로 관리하세요.")
+                self.storage_note.set("명식은 이 PC의 Windows 계정으로 암호화합니다. 같은 계정에서는 열어 볼 수 있습니다.\n"
+                                      "다른 PC나 계정에서는 복구가 어려울 수 있습니다. " + warning)
             self.count.set(f"저장된 만세력  {count}건" if count else "저장된 만세력  0건  ·  아직 저장한 명식이 없습니다.")
             self.list_btn.configure(state="normal" if count else "disabled")
         except RecordError as exc:
+            self.storage_note.set("저장 기록을 확인할 수 없습니다. 저장 위치와 Windows 계정을 확인하세요.")
             self.count.set(f"저장 건수 확인 실패  ·  {exc}")
             self.list_btn.configure(state="disabled")
+
+    def migrate_records(self):
+        if not self.legacy or self.page != 0 or self.busy:
+            return
+        prompt = ("기존 명식 전체를 현재 Windows 계정으로 암호화할까요?\n\n"
+                  "다른 만세력 창을 닫고 진행하세요. 변환 후 이전 버전에서는 열 수 없습니다.\n"
+                  "PC나 Windows 계정이 바뀌면 복구가 어려울 수 있습니다.\n"
+                  "변환 결과를 확인한 뒤 원본 파일을 교체합니다. 별도의 평문 백업은 만들지 않습니다.\n"
+                  "다른 곳에 복사한 기록과 저장 장치에 남은 흔적은 지워지지 않습니다.\n\n"
+                  "취소하면 기존 파일은 그대로 유지되며 조회만 할 수 있습니다.")
+        if not messagebox.askyesno("기존 기록 암호화", prompt, default="no", parent=self.root):
+            return
+        if self.idle.expired:
+            return
+        try:
+            count = self.records.migrate_legacy()
+        except RecordError as exc:
+            messagebox.showerror("암호화 실패", str(exc), parent=self.root)
+        else:
+            messagebox.showinfo("암호화 완료", f"기존 명식 {count}건을 암호화했습니다.", parent=self.root)
+        self.go_home()
 
     def new(self):
         for var in (self.name, self.date, self.time, self.sex, self.place, self.lon, self.lat):
@@ -437,7 +503,7 @@ class App:
         if self.revealed_key != key:
             details += "\n\n출생 정보를 확인하려면 취소 후 ‘생년월일·시각 보기’를 누르세요."
         if messagebox.askyesno("명식 삭제", f"{details}\n선택한 한 건을 삭제할까요? 되돌릴 수 없습니다.",
-                               default="no", parent=self.root):
+                               default="no", parent=self.root) and not self.idle.expired:
             try:
                 self.records.delete(key)
                 self.browse()
@@ -502,7 +568,7 @@ class App:
             matches = self.records.duplicates(pending)
             if matches and not DuplicateDialog(self.root, matches, self.family).result:
                 return
-            if self.page != 2 or self.pending is not pending:
+            if self.idle.expired or self.page != 2 or self.pending is not pending:
                 return
             self.records.save(pending)
             self.pending = None
@@ -531,7 +597,8 @@ class App:
             except (OSError, tk.TclError):
                 selected = ""
                 messagebox.showerror("파일 선택", "파일 선택창을 열 수 없습니다.", parent=self.root)
-            self.key_path.set(selected or "")
+            if not self.idle.expired:
+                self.key_path.set(selected or "")
 
     def restore_key(self):
         self.key_path.set("")
@@ -548,11 +615,11 @@ class App:
         self.view.coords(self.window, max(0, (width-w)//2), 0)
         self.view.configure(scrollregion=(0, 0, max(width, w), max(height, h)))
         if h > height:
-            self.vertical.grid(row=0, column=1, sticky="ns")
+            self.vertical.grid(row=1, column=1, sticky="ns")
         else:
             self.vertical.grid_remove()
         if w > width:
-            self.horizontal.grid(row=1, column=0, sticky="ew")
+            self.horizontal.grid(row=2, column=0, sticky="ew")
         else:
             self.horizontal.grid_remove()
 
@@ -562,7 +629,7 @@ class App:
 
     def reveal(self, event):
         widget = event.widget
-        if widget.winfo_toplevel() != self.root or widget == self.view or isinstance(widget, (tk.Tk, tk.Frame, ttk.Frame)):
+        if widget.winfo_toplevel() != self.root or widget in (self.view, self.keep_open_btn) or isinstance(widget, (tk.Tk, tk.Frame, ttk.Frame)):
             return
         for axis in ("x", "y"):
             size = "width" if axis == "x" else "height"
@@ -605,7 +672,7 @@ class App:
         card = self.card(self.p1, "생년월일과 출생시간")
         row = self.row(card, 1, "이름 또는 별명")
         self.name_entry = self.entry(row, self.name, 16, 12)
-        ttk.Label(row, text="저장 시 필수 · 최대 40자", foreground=MUTED).pack(side="left")
+        ttk.Label(row, text="저장 시 필수 · 최대 40자\n공용 PC에서는 비워 두세요.", foreground=MUTED).pack(side="left")
         row = self.row(card, 2, "달력 종류")
         self.choice(row, self.cal, "양력")
         self.choice(row, self.cal, "음력")
@@ -693,7 +760,9 @@ class App:
                   wraplength=self.width-40).pack(anchor="w")
         self.result_privacy = self.privacy_notice(output)
         self.actions = ttk.Frame(output)
-        ttk.Label(self.actions, text="저장 위치  ·  앱 폴더 / local_data/saju_records.sqlite3",
+        location = {True: "사용자 앱 데이터 / LocalState", False: "앱 폴더"}.get(self.records.msix)
+        label = f"저장 위치  ·  {location} / local_data/saju_records.sqlite3" if location else "저장 위치 확인 불가"
+        ttk.Label(self.actions, text=label,
                   font=(self.family, 10), foreground=MUTED, wraplength=self.width-50).pack(anchor="w")
         self.save_btn = ttk.Button(self.actions, text="만세력 저장", style="Primary.TButton",
                                    command=self.save_record, state="disabled")
@@ -848,7 +917,10 @@ class App:
             if len(self.hits)==1: self.selection.current(0)
             else: self.selection.set("")
             if not self.hits: messagebox.showinfo("검색 결과","일치하는 행정구역 없음. 경도를 직접 입력해 주세요.",parent=self.root)
-        except Exception as e: messagebox.showerror("검색 오류",str(e),parent=self.root)
+        except ValueError as exc:
+            messagebox.showerror("검색 오류", str(exc), parent=self.root)
+        except Exception:
+            messagebox.showerror("검색 오류", "지명 자료를 읽을 수 없습니다. 앱 설치 상태를 확인하세요.", parent=self.root)
 
     def start(self):
         if self.busy or self.page!=2: return
@@ -909,11 +981,13 @@ class App:
                 self.present(info, r, charts)
                 if r["kasi_verification"]["status"] == "error":
                     self.summary.set(self.summary.get()+"\n"+r["kasi_verification"].get("reason", "비교 실패"))
-                if info["name"]:
+                if self.legacy:
+                    self.summary.set(self.summary.get()+"\n저장하려면 먼저 홈에서 ‘기존 기록 암호화’를 완료하세요.")
+                elif info["name"]:
                     self.pending = snapshot(info, r, charts)
                     self.save_btn.configure(state="normal")
                 else:
-                    self.summary.set(self.summary.get()+"\n저장하려면 이전 단계에서 별명을 입력하고 다시 계산하세요.")
+                    self.summary.set(self.summary.get()+"\n이름 없이 계산했습니다. 공용 PC에서는 저장하지 마세요. 개인 PC에서 저장하려면 별명을 입력하고 다시 계산하세요.")
                 self.root.update_idletasks()
                 # Keep the time and the first lines visible even on a short display.
                 top = self.output.master.winfo_y() + self.p2.winfo_y()
@@ -922,16 +996,20 @@ class App:
                 v=r["kasi_verification"]
                 if v["status"]=="expired":
                     messagebox.showwarning("API 인증키 만료",v["reason"],parent=self.root)
-            except Exception as e:
+            except Exception as exc:
                 self.corrected.set("계산을 완료하지 못했습니다.")
-                messagebox.showerror("계산 오류",str(e),parent=self.root)
+                message = str(exc) if isinstance(exc, ValueError) else "입력값과 앱 설치 상태를 확인하세요."
+                messagebox.showerror("계산 오류", message, parent=self.root)
         self.root.after(80,receive)
 
     def close(self):
+        self.idle.stop()
         self.executor.shutdown(wait=False,cancel_futures=True)
         self.root.destroy()
 
-def run():
+def run(*, on_callback_error=None):
     root=tk.Tk()
+    if on_callback_error is not None:
+        root.report_callback_exception = on_callback_error
     App(root)
     root.mainloop()

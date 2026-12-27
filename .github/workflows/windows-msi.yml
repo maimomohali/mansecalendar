@@ -1,0 +1,102 @@
+name: Windows MSI
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare isolated official CPython 3.13.17 x64
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP python.zip
+          $base = Join-Path $env:RUNNER_TEMP python31317
+          $venv = Join-Path $env:RUNNER_TEMP momo-venv
+          Invoke-WebRequest 'https://www.python.org/ftp/python/3.13.17/python-3.13.17-amd64.zip' -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne 'b26ca4b4ee51e157836049934d2b8eabd55939be296f3130254251b6df96ec2f') {
+            throw 'Python archive checksum mismatch.'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $base
+          & "$base\python.exe" -I -m venv $venv
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "$venv\Scripts" >> $env:GITHUB_PATH
+      - run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes -r requirements-windows-build.txt
+      - run: python -m pip check
+      - run: python -m unittest discover -s tests -v
+      - run: python -m tests.gui_smoke
+      - run: python -m tests.privacy_audit
+      - name: Offline CLI with synthetic input
+        shell: pwsh
+        run: |
+          $result = python -m mansecalendar --calendar lunar --date 20230201 --leap --time 1440 --sex female --longitude 127 --verify off | ConvertFrom-Json
+          if ($LASTEXITCODE -or $result.kasi_verification.status -ne 'not_requested' -or
+              $result.calculation_rule_version -ne 'true_solar_zi23_v1' -or
+              $result.daewoon.periods.Count -ne 12) { throw 'Offline calculation failed.' }
+      - name: Verify the Python environment batch in its own fresh virtual environment
+        shell: cmd
+        run: |
+          call install_python_env.bat --no-pause
+          if errorlevel 1 exit /b 1
+          .venv\Scripts\python.exe -B -m pip check
+          if errorlevel 1 exit /b 1
+          .venv\Scripts\python.exe -B -m tests.windows_privacy_flow
+      - run: python -m tests.windows_privacy_flow
+      - name: Package a synthetic Store identity and verify its payload
+        shell: pwsh
+        run: |
+          $sdk = Join-Path $env:RUNNER_TEMP sdk.zip
+          $tools = Join-Path $env:RUNNER_TEMP sdk
+          $url = 'https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/10.0.28000.3231/microsoft.windows.sdk.buildtools.10.0.28000.3231.nupkg'
+          Invoke-WebRequest $url -OutFile $sdk
+          if ((Get-FileHash $sdk).Hash -ne '8A4264AE5B6294FBE74718F954FE276A5EE88C0DF2B2483A6E5F53CE2BE963D0') {
+            throw 'Windows SDK archive checksum mismatch.'
+          }
+          Expand-Archive -LiteralPath $sdk -DestinationPath $tools
+          $makeappx = Join-Path $tools 'bin\10.0.28000.0\x64\makeappx.exe'
+          python -m scripts.store_build --makeappx $makeappx --test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $pkg = @(Get-ChildItem -LiteralPath dist -File -Filter 'TEST-ONLY-*.msix')
+          if ($pkg.Count -ne 1) { throw 'Expected one test package.' }
+          $unpack = Join-Path $env:RUNNER_TEMP extracted
+          & $makeappx unpack /p $pkg[0].FullName /d $unpack | Out-Null
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $exe = Join-Path $unpack 'MomoManseCalendar.exe'
+          $app = Start-Process -FilePath $exe -WorkingDirectory $unpack -PassThru
+          try {
+            $timeout = [Diagnostics.Stopwatch]::StartNew()
+            do {
+              Start-Sleep -Milliseconds 250
+              $app.Refresh()
+              if ($app.HasExited -or $timeout.Elapsed.TotalSeconds -gt 45) { throw 'Startup failed.' }
+            } until ($app.MainWindowTitle -match '^모모의 만세력\s+v\d+\.\d+\.\d+$')
+            if (-not $app.CloseMainWindow() -or -not $app.WaitForExit(10000) -or $app.ExitCode) {
+              throw 'The extracted desktop GUI did not close cleanly.'
+            }
+            if (Test-Path -LiteralPath (Join-Path $unpack 'local_data')) { throw 'Unexpected user data.' }
+            Write-Output 'MSIX structural validation and unpacked GUI launch passed.'
+          } finally {
+            if (-not $app.HasExited) { $app.Kill() }
+          }
+      - run: python -m scripts.windows_build
+      - name: Check out the exact previous source for a local upgrade test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 31a67e8d6399438c536047603d6b51e1a7fda7de
+          path: previous-src
+          persist-credentials: false
+      - name: Rebuild the previous installer on this runner only
+        working-directory: previous-src
+        run: python -m scripts.windows_build
+      - name: Test installation, both shortcuts, removal, reinstallation and upgrade
+        shell: pwsh
+        run: |
+          $msi = @(Get-ChildItem -LiteralPath dist -File -Filter *.msi)
+          if ($msi.Count -ne 1) { throw 'Expected exactly one installer.' }
+          ./tests/windows_install.ps1 -Msi $msi[0].FullName
