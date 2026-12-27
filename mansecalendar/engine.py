@@ -2,6 +2,7 @@ from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 import math
+import re
 import astronomy
 from korean_lunar_calendar import KoreanLunarCalendar
 
@@ -27,6 +28,9 @@ def term(year, month):
         raise RuntimeError("절입 시각 탐색 실패")
     return name, t.Utc().replace(tzinfo=UTC)
 
+class AmbiguousTimeError(ValueError):
+    """Historical clock time occurred twice."""
+
 def localize(dt, fold=None):
     if dt.tzinfo is not None:
         raise ValueError("출생시각은 한국의 현지 시계 시각으로 입력하세요.")
@@ -40,7 +44,7 @@ def localize(dt, fold=None):
         raise ValueError("당시 표준시 또는 서머타임 변경으로 존재하지 않는 시각입니다.")
     if len(valid) == 2 and valid[0].utcoffset() != valid[1].utcoffset():
         if fold not in valid:
-            raise ValueError("중복된 현지 시각입니다. fold=0(첫째) 또는 1(둘째)을 확인하세요.")
+            raise AmbiguousTimeError("중복된 현지 시각입니다. 첫째 또는 둘째 시각을 확인하세요.")
         return valid[fold]
     return next(iter(valid.values()))
 
@@ -48,6 +52,11 @@ def from_input(day, time, calendar="solar", leap=False):
     if calendar not in ("solar","lunar"):
         raise ValueError("달력 종류 오류")
     # lunar day may be impossible in Gregorian month; parse integers first.
+    day=day.strip()
+    if re.fullmatch(r"[0-9]{8}",day):
+        day=day[:4]+"-"+day[4:6]+"-"+day[6:]
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}",day):
+        raise ValueError("생년월일은 YYYYMMDD 또는 YYYY-MM-DD 형식으로 입력하세요.")
     y,m,d = map(int,day.split("-"))
     if not 1908 <= y <= 2050:
         raise ValueError("초기 검증 범위는 1908~2050년입니다.")
@@ -58,7 +67,15 @@ def from_input(day, time, calendar="solar", leap=False):
         y,m,d = c.solarYear,c.solarMonth,c.solarDay
     elif leap:
         raise ValueError("윤달은 음력에서만 지정할 수 있습니다.")
-    t = datetime.strptime(time,"%H:%M:%S" if time.count(":")==2 else "%H:%M").time()
+    time=time.strip()
+    if re.fullmatch(r"[0-9]{4}",time):
+        time=time[:2]+":"+time[2:]
+    if not re.fullmatch(r"[0-9]{2}:[0-9]{2}(?::[0-9]{2})?",time):
+        raise ValueError("출생시간은 24시간제 HHMM 또는 HH:MM[:SS]로 입력하세요.")
+    try:
+        t = datetime.strptime(time,"%H:%M:%S" if time.count(":")==2 else "%H:%M").time()
+    except ValueError:
+        raise ValueError("출생시간은 0000~2359 (24시간제) 범위여야 합니다.") from None
     return datetime.combine(date(y,m,d),t)
 
 def day_ganzhi(d):
@@ -88,7 +105,7 @@ def equation_minutes(utc):
     hour = utc.hour + utc.minute/60 + (utc.second+utc.microsecond/1e6)/3600
     return ((astronomy.SiderealTime(a)-eq.ra+12-hour+12)%24-12)*60
 
-def calculate(birth, sex, longitude, latitude=None, solar_time="true", day_boundary="midnight",
+def calculate(birth, sex, longitude, latitude=None, solar_time="true", day_boundary="23",
               fold=None, count=12):
     if sex not in ("male","female"):
         raise ValueError("전통 대운 순역 계산에는 남/여 구분이 필요합니다.")
@@ -96,8 +113,8 @@ def calculate(birth, sex, longitude, latitude=None, solar_time="true", day_bound
         raise ValueError("한국 출생 경도만 지원합니다(124~132°E).")
     if latitude is not None and (not math.isfinite(latitude) or not 33 <= latitude <= 39):
         raise ValueError("한국 출생 위도만 지원합니다.")
-    if solar_time not in ("civil","mean","true") or day_boundary not in ("midnight","23"):
-        raise ValueError("시간/일진 경계 설정 오류")
+    if solar_time!="true" or day_boundary!="23":
+        raise ValueError("진태양시·자시 23:00 일주 교체 기준만 지원합니다.")
     if not 1 <= count <= 20:
         raise ValueError("대운 개수는 1~20입니다.")
     if not 1908 <= birth.year <= 2050:
@@ -107,9 +124,10 @@ def calculate(birth, sex, longitude, latitude=None, solar_time="true", day_bound
     eq = equation_minutes(utc)
     local_mean = utc.replace(tzinfo=None)+timedelta(minutes=longitude*4)
     true = local_mean+timedelta(minutes=eq)
-    corrected = {"civil":birth,"mean":local_mean,"true":true}[solar_time]
+    corrected = true
     calendar_day = corrected.date()
-    if day_boundary == "23" and corrected.hour==23:
+    # At the first instant of Zi hour, the next day's pillar begins.
+    if corrected.hour==23:
         calendar_day += timedelta(days=1)
     # Lunar calendar and official date verification are civil-date based.
     ds,db = day_ganzhi(calendar_day)
@@ -144,7 +162,7 @@ def calculate(birth, sex, longitude, latitude=None, solar_time="true", day_bound
         warning.append("절입 ±10분: 공식 절입 시각과 교차검증 후 확정하세요.")
     minutes=corrected.hour*60+corrected.minute+corrected.second/60
     if min(abs(minutes-b) for b in [0,*range(60,1440,120),1440]) <= 5:
-        warning.append("시주/날짜 경계 ±5분: 출생 시각·위치·야자시 기준 확인 필요.")
+        warning.append("시주 경계 ±5분: 출생 시각과 위치를 확인하세요. 일주는 진태양시 23:00에 교체됩니다.")
     if birth.year<1970:
         warning.append("1970년 이전 IANA 표준시 이력은 별도 확인 권장.")
     return {"schema_version":"1.0","civil_birth":birth.isoformat(),"utc_birth":utc.isoformat(),
@@ -152,6 +170,9 @@ def calculate(birth, sex, longitude, latitude=None, solar_time="true", day_bound
             "utc_offset_minutes":local.utcoffset().total_seconds()/60,
             "dst_minutes":local.dst().total_seconds()/60,
             "mean_solar_time":local_mean.isoformat(),"true_solar_time":true.isoformat(),
+            "longitude_clock_correction_minutes":round((local_mean-birth).total_seconds()/60,6),
+            "total_clock_correction_minutes":round((true-birth).total_seconds()/60,6),
+            "calculation_rule_version":"true_solar_zi23_v1",
             "equation_of_time_minutes":round(eq,5),
             "time_basis":solar_time,"day_boundary":day_boundary,"day_pillar_date":calendar_day.isoformat(),
             "lunar_civil_date":lunar_info(birth.date()),

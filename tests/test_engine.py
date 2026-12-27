@@ -32,16 +32,48 @@ class Engine(unittest.TestCase):
         self.assertEqual(b["pillars"]["month"]["hanja"],"戊寅")
         self.assertTrue(b["warnings"])
     def test_zishi(self):
-        a=self.calc("2024-01-01","23:30",solar_time="civil")
-        b=self.calc("2024-01-01","23:30",solar_time="civil",day_boundary="23")
+        # The civil clock is not the day boundary: Donggyeong 127E,
+        # January 1 has about -35 minutes total correction.
+        a=self.calc("2024-01-01","2330")
+        b=self.calc("2024-01-01","2340")
+        c=self.calc("2024-01-02","0040")
         self.assertEqual(a["pillars"]["day"]["hanja"],"甲子")
+        self.assertEqual(a["pillars"]["hour"]["hanja"][-1],"亥")
         self.assertEqual(b["pillars"]["day"]["hanja"],"乙丑")
-        self.assertEqual(a["pillars"]["hour"]["hanja"],"甲子")
         self.assertEqual(b["pillars"]["hour"]["hanja"],"丙子")
+        self.assertEqual(b["pillars"]["day"],c["pillars"]["day"])
+        self.assertEqual(b["pillars"]["hour"],c["pillars"]["hour"])
+        self.assertEqual(b["day_pillar_date"],"2024-01-02")
+        self.assertEqual(b["time_basis"],"true")
+        self.assertEqual(b["day_boundary"],"23")
+    def test_zishi_exact_corrected_clock(self):
+        # Isolate the exact instant with an injected equation of time.
+        # UTC+9 and longitude 127E mean -32 min; EOT fixture -3 min.
+        with patch("mansecalendar.engine.equation_minutes",return_value=-3.0):
+            before=self.calc("2024-01-01","23:34:59")
+            at=self.calc("2024-01-01","23:35:00")
+            self.assertEqual(before["true_solar_time"],"2024-01-01T22:59:59")
+            self.assertEqual(at["true_solar_time"],"2024-01-01T23:00:00")
+            self.assertEqual(before["pillars"]["day"]["hanja"],"甲子")
+            self.assertEqual(at["pillars"]["day"]["hanja"],"乙丑")
+            self.assertEqual(before["pillars"]["hour"]["hanja"][-1],"亥")
+            self.assertEqual(at["pillars"]["hour"]["hanja"],"丙子")
     def test_longitude(self):
-        a=self.calc("2024-01-01","09:25",longitude=125,solar_time="mean")
-        b=self.calc("2024-01-01","09:25",longitude=131,solar_time="mean")
+        a=self.calc("2024-01-01","09:25",longitude=125)
+        b=self.calc("2024-01-01","09:25",longitude=131)
         self.assertNotEqual(a["pillars"]["hour"],b["pillars"]["hour"])
+        west=self.calc("2024-01-01","2330",longitude=127)
+        east=self.calc("2024-01-01","2330",longitude=131)
+        self.assertNotEqual(west["pillars"]["day"],east["pillars"]["day"])
+    def test_fixed_rules_and_input_format(self):
+        self.assertEqual(from_input("20240101","1440"),datetime(2024,1,1,14,40))
+        self.assertEqual(from_input("20240101","0505"),datetime(2024,1,1,5,5))
+        self.assertEqual(from_input("20240101","0000"),datetime(2024,1,1))
+        for bad in ("2400","2360","143","ab12","126A"):
+            with self.assertRaises(ValueError):from_input("20240101",bad)
+        for mode in ("civil","mean"):
+            with self.assertRaises(ValueError):self.calc("2024-01-01",solar_time=mode)
+        with self.assertRaises(ValueError):self.calc("2024-01-01",day_boundary="midnight")
     def test_dst(self):
         r=self.calc("1988-07-01")
         self.assertEqual(r["dst_minutes"],60)
@@ -136,6 +168,13 @@ class Engine(unittest.TestCase):
     def test_cli(self):
         result=subprocess.run([sys.executable,"-m","mansecalendar","--date","2024-01-01","--time","12:00","--sex","male","--longitude","127","--verify","off"],capture_output=True,check=True)
         self.assertEqual(json.loads(result.stdout)["pillars"]["day"]["hanja"],"甲子")
+        args=[sys.executable,"-m","mansecalendar","--date","20240101","--time","2340","--sex","male","--longitude","127","--verify","off"]
+        r=subprocess.run(args,capture_output=True,check=True)
+        data=json.loads(r.stdout)
+        self.assertEqual(data["pillars"]["day"]["hanja"],"乙丑")
+        self.assertEqual(data["day_boundary"],"23")
+        self.assertEqual(data["time_basis"],"true")
+        self.assertNotEqual(subprocess.run(args+["--day-boundary","midnight"],capture_output=True).returncode,0)
 
 if __name__=="__main__":
     unittest.main()
