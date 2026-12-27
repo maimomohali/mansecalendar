@@ -154,6 +154,8 @@ class App:
         for name in ("TRadiobutton", "TCheckbutton"):
             style.map(name, background=[("active", PALE)], indicatorbackground=[("selected", "#86dace")])
         style.configure("TButton", padding=(12, 6), width=-5, font=self.bold, background=BG)
+        style.configure("Chart.TButton", padding=(6, 0), font=(self.family, 9, "bold"))
+        style.configure("Chart.TLabel", padding=0, borderwidth=0, font=(self.family, 10))
         style.configure("Primary.TButton", background=TEAL, foreground=PAPER)
         style.map("Primary.TButton", foreground=[("disabled", PAPER)],
                   background=[("disabled", MUTED), ("pressed", INK), ("active", "#00554f")])
@@ -457,6 +459,16 @@ class App:
             messagebox.showerror("조회 오류", "기록을 읽을 수 없습니다. DB 형식과 손상 여부를 확인하세요.",
                                  parent=self.root)
 
+    def show_charts(self):
+        """Align the first title without scrolling past warnings on initial recall."""
+        if self.page != 4 or self.natal is None:
+            return
+        self.root.update_idletasks()
+        outer = self.p2.master
+        top = self.natal.bar.winfo_rooty() - outer.winfo_rooty()
+        self.view.yview_moveto(max(0, top - 2) / outer.winfo_height())
+        self.natal.view.focus_set()
+
     def changed(self, *_):
         self.revision += 1
         self.pending = None
@@ -627,7 +639,11 @@ class App:
 
     def build_second(self):
         self.inputs = tk.Frame(self.p2, bg=BG)
-        self.return_btn = ttk.Button(self.p2, text="← 저장 목록", command=self.browse)
+        self.recall_nav = ttk.Frame(self.p2)
+        self.return_btn = ttk.Button(self.recall_nav, text="← 저장 목록", command=self.browse)
+        self.return_btn.pack(side="left")
+        self.chart_btn = ttk.Button(self.recall_nav, text="원국부터 보기 ↓", command=self.show_charts)
+        self.chart_btn.pack(side="left", padx=6)
         card = self.card(self.inputs, "성별과 출생지")
         row = self.row(card, 1, "대운 순역 기준")
         self.choice(row, self.sex, "남성", "남")
@@ -706,9 +722,13 @@ class App:
                 ttk.Label(self.charts, text="\n".join(warnings), foreground="#923221",
                           wraplength=self.width-40).pack(anchor="w")
             natal, luck = charts
-            self.natal = chart_block(self.charts, self.family, "원국", natal)
-            ttk.Label(self.charts, text="지장간 십성은 일간 기준이며, 지지 십성은 정기를 사용합니다.\n12운성은 출생 일간 기준이고 괄호 안은 각 기둥의 천간 기준입니다.",
-                      font=(self.family, 10), foreground=MUTED, wraplength=self.width-40).pack(anchor="w", pady=5)
+            # Keep the four pillars together while the longer period charts can grow.
+            pillars = ttk.Frame(self.charts)
+            pillars.pack()
+            ttk.Frame(pillars, width=self.width - 20, height=1).pack()
+            self.natal = chart_block(pillars, self.family, "원국", natal, natal=True)
+            ttk.Label(self.natal.bar, text="십성은 일간 기준, 지지는 정기 사용  ·  12운성은 일간 기준, 괄호 안은 각 기둥의 천간 기준",
+                      style="Chart.TLabel", foreground=MUTED, wraplength=self.width-160).pack(side="left", padx=10)
             if self.page == 4:
                 self.explorer = PeriodExplorer(self.charts, self.family, result, luck, self.width-40)
                 self.explorer.pack(fill="x")
@@ -759,7 +779,7 @@ class App:
         self.view.xview_moveto(0)
         self.page=n
         self.layout()
-        for panel in (self.p1, self.p2, self.home, self.library, self.inputs, self.return_btn, self.actions):
+        for panel in (self.p1, self.p2, self.home, self.library, self.inputs, self.recall_nav, self.actions):
             panel.pack_forget()
         if n == 0:
             self.header.pack_forget()
@@ -776,7 +796,7 @@ class App:
             self.summary.set("")
             self.changed()
         elif n == 4:
-            self.return_btn.pack(before=self.output.master, anchor="w", pady=(0, 8))
+            self.recall_nav.pack(before=self.output.master, anchor="w", pady=(0, 8))
 
     def _birth(self):
         if not re.fullmatch(r"[0-9]{4}",self.time.get().strip()):
