@@ -35,3 +35,9 @@ Data sourced from [GeoNames](https://www.geonames.org/), licensed under [Creativ
 GUI에서 KASI 비교를 선택한 경우 공공데이터포털 API에 인증키와 비교 대상 양력 날짜(최대 두 날짜)를 보냅니다. 이름·별명, 출생시각, 주소·좌표, 성별 및 명식 결과는 보내지 않습니다. CLI는 기본 `auto`에서 키가 있으면 비교하며 `--verify off`로 끌 수 있습니다.
 
 목록에서 선택 후 삭제를 확인하면 해당 한 건만 지웁니다. 별도 백업과 파일 흔적까지 지우지는 않습니다. 백업·복구는 앱을 종료하고 보호된 곳에서 저장 폴더 전체 단위로 진행하세요. DB·보조 파일·백업·인증키를 GitHub 등에 공유하지 마세요. OneDrive 등 폴더 동기화, 클립보드 공유, 별도 백업과 사용자의 파일 전송은 앱의 통제 범위 밖입니다. [실행 검증과 한계](docs/VALIDATION.md#privacy-audit)
+
+## v0.4.0 저장 기록의 기간 비교
+
+대운 선택과 세운·절운 비교는 기존 계산 엔진과 분류 함수, Python 표준 라이브러리 및 Tk로 자체 구현했습니다. 다른 앱의 코드·문구·화면·표·데이터를 수록하지 않았습니다. [연동 화면 예시](docs/gui-linked-periods.png)는 합성 명식과 고정한 기준 시각으로 실행한 이 앱의 Windows/Tk 화면입니다. 글꼴 파일과 실행 파일은 포함하지 않습니다. 기존 MIT 고지와 GeoNames 지명 데이터의 별도 CC BY 4.0 고지를 유지합니다.
+
+새 외부 의존성이나 서비스 호출은 없습니다. 세운·절운과 선택 상태는 조회 중에만 사용하며 DB에는 쓰지 않습니다. 표 복사는 사용자가 누를 때만 운영체제 클립보드에 기록합니다. [대한민국헌법](https://www.law.go.kr/법령/대한민국헌법), [저작권법](https://www.law.go.kr/법령/저작권법), [개인정보 보호법](https://www.law.go.kr/법령/개인정보보호법), [GitHub 이용약관](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service)을 검토 대상으로 삼았습니다. 개별 사용이나 재배포의 적법성을 보증하지 않습니다.

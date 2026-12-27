@@ -9,7 +9,8 @@ from .records import Records, RecordError, STATUS, snapshot
 from concurrent.futures import ThreadPoolExecutor
 from .engine import calculate,from_input,localize,AmbiguousTimeError
 from .places import search
-from .chart import Chart
+from .chart import chart_block
+from .period_view import PeriodExplorer
 from .classification import tables, luck_title
 from .verification import verify
 
@@ -115,7 +116,7 @@ class App:
         self.key_path = tk.StringVar()
         self.key_label = tk.StringVar()
         self.revision = 0
-        self.pending = self.luck = None
+        self.pending = self.luck = self.explorer = None
         self.executor = ThreadPoolExecutor(max_workers=1)
         self.date = tk.StringVar()
         self.time = tk.StringVar()
@@ -693,20 +694,10 @@ class App:
         scroll.pack(side="right", fill="y")
         self.output.pack(side="left", fill="both", expand=True)
 
-    def add_chart(self, title, rows):
-        bar = ttk.Frame(self.charts)
-        bar.pack(fill="x", pady=(6, 5))
-        ttk.Label(bar, text=title, foreground=INK, font=(self.family, 13, "bold")).pack(side="left")
-        chart = Chart(self.charts, self.family, rows)
-        chart.pack(fill="x")
-        button = ttk.Button(bar, text="표 복사", command=lambda: chart.copy(button))
-        button.pack(side="right")
-        return chart
-
     def render(self, result=None, charts=None):
         for child in self.charts.winfo_children():
             child.destroy()
-        self.natal = self.luck = None
+        self.natal = self.luck = self.explorer = None
         self.output.configure(state="normal")
         self.output.delete("1.0", "end")
         if result:
@@ -715,11 +706,18 @@ class App:
                 ttk.Label(self.charts, text="\n".join(warnings), foreground="#923221",
                           wraplength=self.width-40).pack(anchor="w")
             natal, luck = charts
-            self.natal = self.add_chart("원국", natal)
-            ttk.Label(self.charts, text="지장간 십성은 일간 기준이며, 지지 십성은 정기를 사용합니다.\n원국과 대운의 12운성은 일간 기준이고 괄호 안은 각 기둥의 천간 기준입니다.",
+            self.natal = chart_block(self.charts, self.family, "원국", natal)
+            ttk.Label(self.charts, text="지장간 십성은 일간 기준이며, 지지 십성은 정기를 사용합니다.\n12운성은 출생 일간 기준이고 괄호 안은 각 기둥의 천간 기준입니다.",
                       font=(self.family, 10), foreground=MUTED, wraplength=self.width-40).pack(anchor="w", pady=5)
-            self.luck = self.add_chart(luck_title(result["daewoon"]), luck)
-            ttk.Label(self.charts, text="시작 만 나이는 소수점 아래를 버립니다. 시작 연도는 근사치입니다.",
+            if self.page == 4:
+                self.explorer = PeriodExplorer(self.charts, self.family, result, luck, self.width-40)
+                self.explorer.pack(fill="x")
+                self.luck = self.explorer.luck
+            else:
+                self.luck = chart_block(self.charts, self.family, luck_title(result["daewoon"]), luck)
+                ttk.Label(self.charts, text="명식을 저장한 뒤 ‘저장된 만세력 조회’에서 열면 대운별 세운과 절운을 비교할 수 있습니다.",
+                          font=self.bold, foreground=TEAL, wraplength=self.width-40).pack(anchor="w", pady=(6, 0))
+            ttk.Label(self.charts, text="시작 만 나이는 소수점 아래를 버립니다. 대운 시작일과 연도는 근사치입니다.",
                       font=(self.family, 10), foreground=MUTED, wraplength=self.width-40).pack(anchor="w", pady=5)
             ttk.Separator(self.charts).pack(fill="x", pady=10)
             self.output.insert("1.0", report(result))

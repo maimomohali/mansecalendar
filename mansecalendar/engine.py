@@ -105,6 +105,24 @@ def equation_minutes(utc):
     hour = utc.hour + utc.minute/60 + (utc.second+utc.microsecond/1e6)/3600
     return ((astronomy.SiderealTime(a)-eq.ra+12-hour+12)%24-12)*60
 
+def year_month_indices(year, month):
+    """Gregorian year and month of the opening solar term. January belongs to the prior year."""
+    if month == 1:
+        year -= 1
+    ys, yb = (year - 4) % 10, (year - 4) % 12
+    offset = (month - 2) % 12
+    return ys, yb, (ys % 5 * 2 + 2 + offset) % 10, (2 + offset) % 12
+
+
+def daewoon_age(utc, reference):
+    # Three elapsed days correspond to one nominal year.
+    return abs((reference - utc).total_seconds()) / (86400 * 3)
+
+
+def daewoon_date(birth, age, index):
+    return (birth + timedelta(days=(age + index * 10) * 365.2425)).date()
+
+
 def calculate(birth, sex, longitude, latitude=None, solar_time="true", day_boundary="23",
               fold=None, count=12):
     if sex not in ("male","female"):
@@ -136,17 +154,12 @@ def calculate(birth, sex, longitude, latitude=None, solar_time="true", day_bound
     prev = max(x for x in terms if x[0] <= utc)
     nxt = min(x for x in terms if x[0] > utc)
     _, y, mo, _ = prev
-    year = y-1 if mo==1 else y
-    ys,yb = (year-4)%10,(year-4)%12
-    midx = (mo-2)%12
-    ms,mb = (ys%5*2+2+midx)%10,(2+midx)%12
+    ys, yb, ms, mb = year_month_indices(y, mo)
     hb = ((corrected.hour+1)//2)%12
     hs = (ds%5*2+hb)%10
     forward = (ys%2==0)==(sex=="male")
-    # Three actual elapsed days correspond to one nominal year; 1 day -> 4 months.
     selected = nxt if forward else prev
-    delta = abs((selected[0]-utc).total_seconds())
-    age = delta/(86400*3)
+    age = daewoon_age(utc, selected[0])
     age_months = age*12
     # Report exact fractional model alongside calendar approximation. No rounding hidden.
     dows = []
@@ -154,7 +167,7 @@ def calculate(birth, sex, longitude, latitude=None, solar_time="true", day_bound
         p = pillar(ms+(i+1)*(1 if forward else -1),mb+(i+1)*(1 if forward else -1))
         p.update({"index":i+1,"start_age_years":round(age+i*10,6),
                   "start_age_months_floor":math.floor(age_months+i*120),
-                  "start_civil_approx":(birth+timedelta(days=(age+i*10)*365.2425)).date().isoformat()})
+                  "start_civil_approx":daewoon_date(birth, age, i).isoformat()})
         dows.append(p)
     warning=[]
     nearest=min(abs((utc-prev[0]).total_seconds()),abs((nxt[0]-utc).total_seconds()))
