@@ -24,7 +24,7 @@ def report(r):
     for d in r["daewoon"]["periods"]:
         lines.append(f"{d['hanja']} ({d['korean']})   {d['start_age_years']:7.3f}세       {d['start_civil_approx']}")
     v=r["kasi_verification"]
-    lines.extend(["", "KASI 음양력·일진 비교: "+v["status"],v.get("reason",""), *r["warnings"],
+    lines.extend(["", "KASI 음양력·일진 비교: "+("인증키 만료" if v["status"]=="expired" else v["status"]),v.get("reason",""), *r["warnings"],
                   "명리학의 전통 계산 규칙이며 미래 예측의 과학적 검증을 뜻하지 않습니다."])
     return "\n".join(lines)
 
@@ -100,13 +100,17 @@ class App:
             r["kasi_verification"]=verify(r,mode)
             if mode=="required" and r["kasi_verification"]["status"]!="matched":
                 r["warnings"].append("공식 비교 미완료/불일치: 상담용 확정 자료로 사용하지 마세요.")
-            return report(r)
+            return r
         f=self.executor.submit(work)
         def receive():
             if not f.done(): self.root.after(80,receive);return
             self.btn.configure(state="normal")
             try:
-                self.output.delete("1.0","end"); self.output.insert("1.0",f.result())
+                r=f.result()
+                self.output.delete("1.0","end"); self.output.insert("1.0",report(r))
+                v=r["kasi_verification"]
+                if v["status"]=="expired":
+                    messagebox.showwarning("API 인증키 만료",v["reason"],parent=self.root)
             except Exception as e:messagebox.showerror("계산 오류",str(e))
         self.root.after(80,receive)
     def close(self):

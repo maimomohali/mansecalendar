@@ -96,6 +96,43 @@ class Engine(unittest.TestCase):
                 r=verify(self.calc("2024-01-01"))
                 self.assertEqual(r["status"],"error")
                 self.assertNotIn("secret",str(r))
+    def test_expired_xml_and_verify_auto_required(self):
+        from mansecalendar.verification import KeyExpiredError,fetch
+        from io import BytesIO
+        from urllib.error import HTTPError
+        expiration=b"<OpenAPI_ServiceResponse><cmmMsgHeader><returnAuthMsg>DEADLINE_HAS_EXPIRED_ERROR</returnAuthMsg><returnReasonCode>31</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>"
+        normal=b"<response><header><resultCode>31</resultCode></header></response>"
+        for xml in (expiration,normal):
+            with self.assertRaises(KeyExpiredError): parse(xml,date(2024,1,1))
+        with patch("mansecalendar.verification.api_key",return_value="test-only"):
+            with patch("mansecalendar.verification.urlopen",return_value=BytesIO(expiration)):
+                self.assertEqual(verify(self.calc("2024-01-01"),"auto")["status"],"expired")
+            for mode in ("auto","required"):
+                with patch("mansecalendar.verification.urlopen",side_effect=HTTPError("https://example.invalid/?test-secret",403,"forbidden",{},BytesIO(expiration))):
+                    r=verify(self.calc("2024-01-01"),mode)
+                self.assertEqual(r["status"],"expired")
+                self.assertEqual(r["error_code"],"31")
+                self.assertNotIn("test-secret",str(r))
+            with patch("mansecalendar.verification.urlopen",side_effect=HTTPError("https://example.invalid/?test-secret",403,"forbidden",{},BytesIO(b"<html>Forbidden</html>"))):
+                self.assertEqual(verify(self.calc("2024-01-01"))["status"],"error")
+            with patch("mansecalendar.verification.urlopen",side_effect=AssertionError("network forbidden")) as net:
+                self.assertEqual(verify(self.calc("2024-01-01"),"off")["status"],"not_requested")
+                net.assert_not_called()
+        with self.assertRaises(ValueError) as cm:
+            parse(b"<response><header><resultCode>30</resultCode></header></response>",date(2024,1,1))
+        self.assertNotIsInstance(cm.exception,KeyExpiredError)
+    def test_cli_expired(self):
+        from mansecalendar.__main__ import main
+        from contextlib import redirect_stdout,redirect_stderr
+        from io import StringIO
+        from mansecalendar.verification import EXPIRED_REASON
+        for mode in ("auto","required"):
+            out,err=StringIO(),StringIO()
+            with patch("mansecalendar.__main__.verify",return_value={"status":"expired","error_code":"31","reason":EXPIRED_REASON}), redirect_stdout(out),redirect_stderr(err):
+                rc=main(["--date","2024-01-01","--time","12:00","--sex","male","--longitude","127","--verify",mode])
+            self.assertEqual(rc,4)
+            self.assertEqual(json.loads(out.getvalue())["kasi_verification"]["status"],"expired")
+            self.assertIn("만료",err.getvalue())
     def test_cli(self):
         result=subprocess.run([sys.executable,"-m","mansecalendar","--date","2024-01-01","--time","12:00","--sex","male","--longitude","127","--verify","off"],capture_output=True,check=True)
         self.assertEqual(json.loads(result.stdout)["pillars"]["day"]["hanja"],"甲子")

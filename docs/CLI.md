@@ -9,11 +9,11 @@
 경도/정확한 시각이 없거나 날짜/음력/윤달·DST 정보가 애매하면 요청자에게 확인하고 입력을 정규화하세요. 확인하지 못한 자료로 임의 산출하지 마세요. 실제 고객 정보에는 가능하면 `--verify off`를 사용하고 공공 API 검증은 합성 표본으로 수행하세요.
 
 ## 결과 처리
-- stdout은 UTF-8 JSON (`schema_version=1.0`). stderr는 입력 오류. 프로그램은 결과를 디스크에 자동 저장하지 않습니다.
+- stdout은 UTF-8 JSON (`schema_version=1.0`). stderr는 입력 오류 또는 인증키 만료 안내. 프로그램은 결과를 디스크에 자동 저장하지 않습니다.
 - `pillars`: year/month/day/hour 각 한자·한글 및 인덱스.
 - `daewoon`: 방향, 환산 시작 만 나이, 기준 절입 UTC, periods.
 - 시간 보정의 중간 결과, 당시 UTC 오프셋, 균시차와 warnings를 확인합니다.
-- KASI 상태 `matched|mismatch|error|no_key|not_requested`. 3은 확정 금지입니다. 0이어도 `auto` 에서는 검증 실패 가능. 명식의 계산 규칙 전반을 KASI가 보증하는 것은 아닙니다.
+- KASI 상태 `matched|mismatch|error|no_key|not_requested|expired`. 종료코드 3과 4는 공식 검증 미완료/실패이며 확정 금지입니다. 4 또는 JSON `kasi_verification.status=expired`는 공식 코드 31에 해당합니다. 비공개 상담 자동화는 이 상태를 감지하면 운영자에게 만료 알림(동일 장애 중복 알림 방지)을 보내고 갱신을 기다리세요. 이 공개 프로그램은 Windows 팝업이나 외부 메시지를 CLI에서 보내지 않습니다. 0이어도 `auto` 에서는 검증 실패 가능. 명식의 계산 규칙 전반을 KASI가 보증하는 것은 아닙니다.
 - 개인정보 없는 입력으로 실제 CLI를 실행해 JSON 파싱을 테스트한 후 활용하세요. 확인되지 않은 결과는 명리 통변에 넘기지 말고 사람이 확인하도록 처리하세요.
 
 ## 새로운 AI 에이전트용 프롬프트

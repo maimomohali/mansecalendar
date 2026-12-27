@@ -42,6 +42,10 @@ def main(argv=None):
         result["kasi_verification"]=verify(result,args.verify)
         status=result["kasi_verification"]["status"]
         print(json.dumps(result,ensure_ascii=False,indent=2))
+        if status=="expired":
+            if hasattr(sys.stderr,"reconfigure"): sys.stderr.reconfigure(encoding="utf-8",errors="replace")
+            print(result["kasi_verification"]["reason"],file=sys.stderr)
+            return 4
         if status=="mismatch" or (args.verify=="required" and status!="matched"): return 3
         return 0
     except (ValueError,RuntimeError,OSError) as e:

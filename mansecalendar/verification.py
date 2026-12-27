@@ -4,6 +4,7 @@ from datetime import date
 from pathlib import Path
 import re
 from urllib.request import urlopen, Request
+from urllib.error import HTTPError
 from urllib.parse import urlencode, unquote
 from xml.etree import ElementTree as ET
 import os
@@ -11,6 +12,12 @@ from .engine import lunar_info,day_ganzhi,K_STEMS,K_BRANCHES,STEMS,BRANCHES
 
 URL="https://apis.data.go.kr/B090041/openapi/service/LrsrCldInfoService/getLunCalInfo"
 KEY_NAME="saju_dataportal_api_key.txt"
+EXPIRED_REASON="공공데이터포털 API 인증키 또는 활용기간이 만료되었습니다. 마이페이지에서 해당 서비스의 활용기간을 갱신하고 필요하면 인증키 파일을 교체하세요."
+MAX_RESPONSE_BYTES=256*1024
+
+class KeyExpiredError(ValueError):
+    """Explicit provider code 31, never inferred from a network failure."""
+
 
 def documents():
     if os.name=="nt":
@@ -39,14 +46,41 @@ def api_key():
 def fetch(d,key):
     q=urlencode({"serviceKey":key,"solYear":f"{d.year:04d}","solMonth":f"{d.month:02d}","solDay":f"{d.day:02d}"})
     # Don't log URI or exception: URI contains the credential.
-    with urlopen(Request(URL+"?"+q,headers={"Accept":"application/xml","User-Agent":"mansecalendar/0.1"}),timeout=10) as r:
-        data=r.read(256*1024+1)
-    if len(data)>256*1024: raise ValueError("응답 크기 초과")
-    if b"<!DOCTYPE" in data.upper() or b"<!ENTITY" in data.upper(): raise ValueError("허용되지 않은 XML")
+    try:
+        with urlopen(Request(URL+"?"+q,headers={"Accept":"application/xml","User-Agent":"mansecalendar/0.1"}),timeout=10) as r:
+            data=r.read(MAX_RESPONSE_BYTES+1)
+    except HTTPError as err:
+        # Some gateways return an error XML with non-200 HTTP status.
+        try:
+            with err:
+                root=_xml_root(err.read(MAX_RESPONSE_BYTES+1))
+                _raise_if_expired(root)
+        except KeyExpiredError:
+            raise
+        except Exception:
+            pass
+        raise ValueError("공공 API HTTP 오류") from None
     return parse(data,d)
 
+def _xml_root(data):
+    if len(data)>MAX_RESPONSE_BYTES: raise ValueError("응답 크기 초과")
+    if b"<!DOCTYPE" in data.upper() or b"<!ENTITY" in data.upper(): raise ValueError("허용되지 않은 XML")
+    return ET.fromstring(data)
+
+def _raise_if_expired(root):
+    # Official portal authentication error code 31 / DEADLINE_HAS_EXPIRED_ERROR.
+    # Check only known error fields and exact values; 401/403 alone are NOT expiry.
+    for node in root.iter():
+        field=node.tag.rsplit("}",1)[-1].lower()
+        value=(node.text or "").strip().upper()
+        if ((field in ("resultcode","returnreasoncode") and value=="31")
+                or (field in ("resultmsg","returnauthmsg","errmsg","resultcode","returnreasoncode")
+                    and value=="DEADLINE_HAS_EXPIRED_ERROR")):
+            raise KeyExpiredError(EXPIRED_REASON)
+
 def parse(data,d):
-    root=ET.fromstring(data)
+    root=_xml_root(data)
+    _raise_if_expired(root)
     if root.findtext(".//resultCode") not in ("00","0000"):
         raise ValueError("공공 API 응답 오류")
     matches=[]
@@ -78,5 +112,7 @@ def verify(result, mode="auto"):
         ok=all(c["lunar_match"] and c["day_ganzhi_match"] for c in checks)
         return {"status":"matched" if ok else "mismatch","checks":checks,
                 "scope":"음양력 및 일진만 비교; 절입·시주·대운 공식 인증 아님"}
+    except KeyExpiredError:
+        return {"status":"expired","error_code":"31","reason":EXPIRED_REASON}
     except Exception:
         return {"status":"error","reason":"공공 API 요청/응답 오류. 키와 활용 승인, 연결을 확인하세요."}
