@@ -36,21 +36,29 @@ class Symbol:
         return f"{self.hanja} ({self.reading}·{self.element})"
 
 
-def column(day, pillar, title=None):
-    """None denotes a luck period. Only the natal day column represents self."""
+SHARED_ROWS = ("천간 십성", "천간", "지지", "지지 십성", "12운성")
+
+
+def pillar_values(day, pillar, is_day=False):
     s, b = pillar["stem_index"], pillar["branch_index"]
     principal = STEMS.index(HIDDEN[b][-1])
-    values = [
-        "일간(나)" if title == "일주" else ten_star(day, s),
+    return [
+        "일간(나)" if is_day else ten_star(day, s),
         Symbol(STEMS[s], K_STEMS[s], ELEMENTS[s // 2]),
         Symbol(BRANCHES[b], K_BRANCHES[b], ELEMENTS[principal // 2]),
         ten_star(day, principal),
         f"{stage(day, b)}({stage(s, b)})",
     ]
+
+
+def column(day, pillar, title=None):
+    """None denotes a luck period. Only the natal day column represents self."""
+    values = pillar_values(day, pillar, title == "일주")
     if title is None:
         # Avoid rounding up near an integer in the six-decimal year field.
         age = pillar["start_age_months_floor"] // 12
         return [str(age), *values, pillar["start_civil_approx"][:4]]
+    b = pillar["branch_index"]
     hidden = [
         "—" if stem == "—" else f"{stem} {ten_star(day, STEMS.index(stem))}"
         for stem in HIDDEN[b]
@@ -65,11 +73,10 @@ def tables(result):
     natal = [column(day, pillars[k], title) for k, title in order]
     periods = result["daewoon"]["periods"]
     luck = [column(day, period) for period in periods]
-    shared = ("천간 십성", "천간", "지지", "지지 십성", "12운성")
     hidden_rows = ("지장간 여기", "지장간 중기", "지장간 정기")
     return (
-        list(zip(("원국", *shared, *hidden_rows), *natal, strict=True)),
-        list(zip(("만 나이(세)", *shared, "시작년(경)"), *luck, strict=True)),
+        list(zip(("원국", *SHARED_ROWS, *hidden_rows), *natal, strict=True)),
+        list(zip(("만 나이(세)", *SHARED_ROWS, "시작년(경)"), *luck, strict=True)),
     )
 
 

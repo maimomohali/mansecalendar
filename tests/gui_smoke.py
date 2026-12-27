@@ -154,6 +154,99 @@ def saved_flow(app, records):
     print("GUI key selection, stale inputs, opt-in storage, recall and delete passed")
 
 
+def linked_flow(app, item, records):
+    """Reopen a synthetic record and drive real Tk cells across a solar year."""
+    from datetime import timedelta
+    from mansecalendar.engine import term
+    from mansecalendar.chart import SELECTED
+
+    root = app.root
+    original = records.path.read_bytes()
+    app.tree.selection_set(item)
+    root.update()
+    boundary = term(2054, 2)[1]
+    tick = timedelta(microseconds=1)
+    with patch("mansecalendar.period_view.now_utc", return_value=boundary - tick) as clock:
+        app.open_btn.invoke()
+        root.update()
+        panel = app.explorer
+        assert app.page == 4 and panel is not None
+        clock.assert_called_once()
+        assert panel.annual[panel.year_chart.selected].label == "2053"
+        assert panel.month_chart.selected == 11 and "소한" in panel.detail.cget("text")
+
+        def visible(chart):
+            j = chart.selected
+            assert chart.columns[j].cget("bg") == SELECTED
+            assert chart.cells[chart.rows[0][0], j].cget("text").startswith("● ")
+            x = chart.cells["천간", j].winfo_rootx() - chart.view.winfo_rootx()
+            assert 0 <= x and x + chart.cells["천간", j].winfo_width() <= chart.view.winfo_width()
+            for key, heading in chart.headings.items():
+                assert chart.cells[key, j].winfo_rooty() == heading.winfo_rooty()
+
+        def click(chart, index):
+            chart.view.xview_moveto(index / len(chart.columns))
+            root.update()
+            glyph = chart.cells["천간", index].winfo_children()[0]
+            glyph.event_generate("<Button-1>", x=2, y=2)
+            root.update()
+            assert chart.selected == index
+            visible(chart)
+
+        for chart in (app.luck, panel.year_chart, panel.month_chart):
+            visible(chart)
+        first_years = panel.annual
+        click(app.luck, 11)
+        assert panel.annual != first_years and panel.year_chart.selected == 0
+        assert panel.month_chart.selected == panel.month_chart.enabled[0]
+        assert "*" in panel.year_chart.rows[-1][1]
+        first_months = panel.monthly
+        click(panel.year_chart, 2)
+        assert panel.monthly != first_months and len(panel.monthly) == 12
+        assert panel.month_chart.selected == 0 and "입춘" in panel.detail.cget("text")
+        click(panel.month_chart, 9)
+        assert "입동" in panel.detail.cget("text")
+        panel.month_chart.view.focus_force()
+        root.update()
+        panel.month_chart.view.event_generate("<Right>")
+        root.update()
+        assert panel.month_chart.selected == 10 and "대설" in panel.detail.cget("text")
+        visible(panel.month_chart)
+        clock.assert_called_once()
+
+        clock.return_value = boundary
+        panel.reset.invoke()
+        root.update()
+        assert panel.decades[app.luck.selected].contains(boundary)
+        assert panel.annual[panel.year_chart.selected].label == "2054"
+        assert panel.month_chart.selected == 0 and "현재" in panel.summary.cget("text")
+        clock.return_value = term(2054, 3)[1]
+        panel.reset.invoke()
+        assert panel.month_chart.selected == 1 and "경칩" in panel.detail.cget("text")
+        for outside in (panel.decades[0].start - tick, panel.decades[-1].end):
+            clock.return_value = outside
+            panel.reset.invoke()
+            assert app.luck.selected is None and panel.year_chart is panel.month_chart is None
+        clock.return_value = panel.decades[1].start
+        panel.reset.invoke()
+        root.update()
+        assert app.luck.selected == 1 and panel.year_chart.selected == 0
+        assert panel.month_chart.selected == panel.month_chart.enabled[0]
+        assert panel.monthly[panel.month_chart.selected].contains(clock.return_value)
+        for j in set(range(12)) - set(panel.month_chart.enabled):
+            panel.choose_month(j)
+            assert panel.month_chart.selected != j
+        with patch("mansecalendar.period_view.months", side_effect=RuntimeError):
+            panel.choose_year(2)
+            assert panel.month_chart is None and "표시하지 못했습니다" in panel.detail.cget("text")
+            assert app.natal.rows and app.luck.rows
+        app.return_btn.invoke()
+        root.update()
+        assert app.explorer is None and not panel.winfo_exists()
+        assert records.path.read_bytes() == original
+    print("GUI linked decades / solar years / solar terms / keyboard / current time / read-only passed")
+
+
 def search_flow(app, records):
     """Exercise identical aliases without relying on displayed values as row IDs."""
     tree, root = app.tree, app.root
@@ -363,6 +456,9 @@ def main():
         assert "23:00" in app.output.get("1.0","end")
         root.update()
         natal, luck = app.natal, app.luck
+        assert app.explorer is None and luck.on_select is None
+        assert any("세운과 절운" in str(w.cget("text")) for w in app.charts.winfo_children()
+                   if w.winfo_class() == "TLabel")
         assert natal.cells["지장간 중기", 1].cget("text") == "—"
         assert natal.cells["지장간 정기", 1].cget("text") == "癸 정인"
         assert natal.cells["12운성", 0].cget("text") == "사(목욕)"
@@ -428,6 +524,7 @@ def main():
         restarted.list_btn.invoke()
         item, = restarted.tree.get_children()
         assert restarted.tree.item(item, "values")[1:3] == ("—", "—")
+        linked_flow(restarted, item, records)
         restarted.home_btn.invoke()
         restarted.new_btn.invoke()
         restarted.date.set("20240101")

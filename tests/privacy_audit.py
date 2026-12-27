@@ -103,6 +103,15 @@ def main():
                 assert app.page == 4 and app.result_privacy.winfo_ismapped()
                 assert [list(row) for row in original_table] == app.natal.rows
                 assert "합성 오프라인" in app.summary.get()
+                panel = app.explorer
+                panel.choose_decade(3)
+                panel.choose_year(2)
+                panel.choose_month(4)
+                root.update()
+                assert panel.month_chart.selected == 4
+                panel.reset.invoke()
+                root.update()
+                assert [list(row) for row in original_table] == app.natal.rows
                 assert original == path.read_bytes()
                 assert connections[1:] == [uri + "?mode=ro"] * 4
                 app.return_btn.invoke()
@@ -144,7 +153,7 @@ def main():
             reader.assert_not_called()
     assert completed and not path.parent.exists()
     assert not forbidden, forbidden
-    print("GUI audit: search / calculate off / save / duplicate cancel / home / list / filter / reveal / hide / clear / recall / delete / exit")
+    print("GUI audit: search / calculate off / save / duplicate cancel / home / list / filter / reveal / hide / clear / recall / linked periods / delete / exit")
     print("socket.* = 0, urllib.Request = 0, http.client.* = 0, key reads = 0; duplicate + recall mode=ro")
 
 
