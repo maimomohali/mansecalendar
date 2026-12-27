@@ -45,13 +45,17 @@ def column(day, pillar, title=None):
         Symbol(STEMS[s], K_STEMS[s], ELEMENTS[s // 2]),
         Symbol(BRANCHES[b], K_BRANCHES[b], ELEMENTS[principal // 2]),
         ten_star(day, principal),
-        stage(day, b),
+        f"{stage(day, b)}({stage(s, b)})",
     ]
     if title is None:
         # Avoid rounding up near an integer in the six-decimal year field.
         age = pillar["start_age_months_floor"] // 12
         return [str(age), *values, pillar["start_civil_approx"][:4]]
-    return [title, *values, " · ".join(HIDDEN[b])]
+    hidden = [
+        "—" if stem == "—" else f"{stem} {ten_star(day, STEMS.index(stem))}"
+        for stem in HIDDEN[b]
+    ]
+    return [title, *values, *hidden]
 
 
 def tables(result):
@@ -62,8 +66,9 @@ def tables(result):
     periods = result["daewoon"]["periods"]
     luck = [column(day, period) for period in periods]
     shared = ("천간 십성", "천간", "지지", "지지 십성", "12운성")
+    hidden_rows = ("지장간 여기", "지장간 중기", "지장간 정기")
     return (
-        list(zip(("원국", *shared, "지장간"), *natal, strict=True)),
+        list(zip(("원국", *shared, *hidden_rows), *natal, strict=True)),
         list(zip(("만 나이(세)", *shared, "시작년(경)"), *luck, strict=True)),
     )
 

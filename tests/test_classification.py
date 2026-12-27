@@ -25,8 +25,25 @@ class Classification(unittest.TestCase):
         expected = "정인 정재 비견 겁재 편재 식신 상관 정재 편관 정관 편재 편인"
         for branch, star in enumerate(expected.split()):
             self.assertEqual(column(0, pillar(0, branch), "월주")[4], star)
-        self.assertEqual(column(0, pillar(0, 8), "월주")[-1], "戊 · 壬 · 庚")
-        self.assertEqual(column(0, pillar(0, 0), "월주")[-1], "壬 · — · 癸")
+
+    def test_hidden_rows(self):
+        self.assertEqual(column(0, pillar(0, 8), "월주")[-3:], ["戊 편재", "壬 편인", "庚 편관"])
+        self.assertEqual(column(0, pillar(0, 0), "월주")[-3:], ["壬 편인", "—", "癸 정인"])
+        for b in range(12):
+            values = column(8, pillar(b, b), "시주")
+            self.assertEqual(values[-2] == "—", b in (0, 3, 9))
+            self.assertEqual(values[-1].split()[1], values[4])
+        self.assertEqual(column(8, pillar(5, 7), "시주")[-3], "丁 정재")
+
+    def test_dual_stage_and_copy(self):
+        result = calculate(from_input("20240101", "1200"), "male", 127)
+        natal, luck = tables(result)
+        self.assertEqual(natal[5][1:3], ("사(목욕)", "목욕(목욕)"))
+        self.assertEqual(luck[5][1], "장생(제왕)")
+        self.assertIn("지장간 여기\t丙 식신\t壬 편인", tsv(natal))
+        self.assertIn("지장간 중기\t己 정재\t—", tsv(natal))
+        self.assertIn("지장간 정기\t丁 상관\t癸 정인", tsv(natal))
+        self.assertIn("12운성\t장생(제왕)", tsv(luck))
 
     def test_all_stages(self):
         names = "장생 목욕 관대 건록 제왕 쇠 병 사 묘 절 태 양".split()

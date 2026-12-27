@@ -295,7 +295,7 @@ class App:
                           wraplength=self.width-40).pack(anchor="w")
             natal, luck = tables(result)
             self.natal = self.add_chart("원국", natal)
-            ttk.Label(self.charts, text="지장간은 여기 · 중기 · 정기 순입니다. 지지 십성은 정기 기준이며 12운성은 일간 기준입니다.",
+            ttk.Label(self.charts, text="지장간 십성은 일간 기준이며, 지지 십성은 정기를 사용합니다.\n원국과 대운의 12운성은 일간 기준이고 괄호 안은 각 기둥의 천간 기준입니다.",
                       font=(self.family, 10), foreground=MUTED, wraplength=self.width-40).pack(anchor="w", pady=5)
             self.luck = self.add_chart(luck_title(result["daewoon"]), luck)
             ttk.Label(self.charts, text="시작 만 나이는 소수점 아래를 버립니다. 시작 연도는 근사치입니다.",

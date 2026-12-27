@@ -117,6 +117,10 @@ def main():
         assert "23:00" in app.output.get("1.0","end")
         root.update()
         natal, luck = app.natal, app.luck
+        assert natal.cells["지장간 중기", 1].cget("text") == "—"
+        assert natal.cells["지장간 정기", 1].cget("text") == "癸 정인"
+        assert natal.cells["12운성", 0].cget("text") == "사(목욕)"
+        assert luck.cells["12운성", 0].cget("text") == "장생(제왕)"
         assert natal.cells["천간", 1].cget("bg") == COLORS["목"][0]
         assert natal.cells["지지", 1].cget("bg") == COLORS["수"][0]
         assert natal.cells["천간", 1].winfo_children()[0].cget("text") == "甲"
@@ -133,6 +137,10 @@ def main():
         root.geometry("400x480")
         luck.pack_configure(fill="none", ipadx=100)
         root.update()
+        assert app.view.yview()[1] - app.view.yview()[0] < 1
+        app.view.yview_moveto(1)
+        root.update()
+        assert app.view.yview()[1] == 1
         assert luck.view.xview()[1] < 1
         pitch = int(luck.view.cget("xscrollincrement"))
         assert luck.cells["천간", 0].winfo_width() + 1 == pitch
