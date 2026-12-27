@@ -1,7 +1,10 @@
 """Windows-friendly Tk GUI. Calendar math and verification shared with CLI."""
 import re
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, filedialog, font
+from pathlib import Path
+from . import __version__
+from .records import Records, RecordError, STATUS, snapshot
 from concurrent.futures import ThreadPoolExecutor
 from .engine import calculate,from_input,localize,AmbiguousTimeError
 from .places import search
@@ -48,9 +51,18 @@ def lunar_choices(day):
 
 
 class App:
-    def __init__(self, root):
+    def __init__(self, root, records=None):
         self.root = root
-        root.title("만세력 — 원국과 대운")
+        root.title(f"모모의 만세력  v{__version__}")
+        self.records = records or Records()
+        self.name = tk.StringVar()
+        self.choice_text = tk.StringVar()
+        self.summary = tk.StringVar()
+        self.custom = tk.BooleanVar()
+        self.key_path = tk.StringVar()
+        self.key_label = tk.StringVar()
+        self.revision = 0
+        self.pending = self.luck = None
         self.executor = ThreadPoolExecutor(max_workers=1)
         self.date = tk.StringVar()
         self.time = tk.StringVar()
@@ -108,13 +120,18 @@ class App:
         root.bind("<Button-5>", self.wheel)
         root.bind("<FocusIn>", self.reveal)
         tk.Frame(outer, bg=BG, width=self.width, height=1).pack()
-        header = tk.Frame(outer, bg=BG)
+        self.header = header = tk.Frame(outer, bg=BG)
         header.pack(fill="x", pady=(0, 12))
-        tk.Label(header, text="만세력", bg=BG, fg=INK, font=(self.family, 20, "bold")).pack(side="left")
-        tk.Label(header, text="원국과 대운", bg=BG, fg=MUTED, font=self.font).pack(side="left", padx=10)
+        self.home_btn = ttk.Button(header, text="홈", command=self.go_home)
+        self.home_btn.pack(side="left")
+        tk.Label(header, text="모모의 만세력", bg=BG, fg=MUTED, font=self.font).pack(side="left", padx=10)
         tk.Label(header, textvariable=self.step, bg=BG, fg=TEAL, font=self.bold).pack(side="right")
         self.p1 = tk.Frame(outer, bg=BG)
         self.p2 = tk.Frame(outer, bg=BG)
+        self.home = tk.Frame(outer, bg=BG)
+        self.library = tk.Frame(outer, bg=BG)
+        self.build_home(unit)
+        self.build_list(unit)
         self.build_first()
         self.build_second()
         self.place.trace_add("write", self.clear_places)
@@ -125,15 +142,213 @@ class App:
             v.trace_add("write", self.toggle_leap)
         self.toggle_leap()
         self.toggle_location()
-        self.show_page(1)
+        for var in (self.name, self.date, self.time, self.cal, self.leap, self.sex, self.mode,
+                    self.place, self.choice_text, self.lon, self.lat, self.fold, self.check,
+                    self.custom, self.key_path):
+            var.trace_add("write", self.changed)
+        for var in (self.check, self.custom, self.key_path):
+            var.trace_add("write", self.toggle_key)
+        self.toggle_key()
+        self.go_home()
         root.minsize(min(self.width+60, sw), min(480, sh))
         root.geometry(f"{min(self.width+90, sw)}x{min(round(720*unit), sh)}")
         root.protocol("WM_DELETE_WINDOW", self.close)
 
+    def build_home(self, unit):
+        art = tk.PhotoImage(file=str(Path(__file__).with_name("momo.png")))
+        self.icon = art.subsample(9)
+        self.root.iconphoto(True, self.icon)
+        self.mascot = art.subsample(2 if unit < 1.7 else 1)
+        ivory = "#fffaf0"
+        banner = tk.Frame(self.home, bg=ivory, padx=14, pady=18)
+        banner.pack(fill="x", pady=(0, 12))
+        tk.Label(banner, image=self.mascot, bg=ivory).pack(side="left", padx=10)
+        tk.Label(banner, text="모모의 만세력", font=(self.family, 23, "bold"),
+                 bg=ivory, fg=INK).pack(anchor="w", pady=(24, 0))
+        tk.Label(banner, text=f"원국과 대운    ·    v{__version__}", font=self.bold,
+                 bg=ivory, fg=TEAL).pack(anchor="w", pady=(0, 12))
+        tk.Label(banner, text="태어난 날과 시각을 입력하면\n출생지에 맞춰 진태양시를 보정합니다.",
+                 font=self.font, bg=ivory, fg=MUTED, justify="left").pack(anchor="w")
+        actions = tk.Frame(self.home, bg=BG)
+        actions.pack(fill="x", pady=(0, 12))
+        self.new_btn = ttk.Button(actions, text="새 명식 입력", command=self.new, style="Primary.TButton")
+        self.new_btn.pack(side="left", expand=True, fill="x", padx=(0, 5), ipady=6)
+        self.list_btn = ttk.Button(actions, text="저장된 만세력 조회", command=self.browse)
+        self.list_btn.pack(side="left", expand=True, fill="x", padx=(5, 0), ipady=6)
+        guide = self.card(self.home, "이용 안내")
+        for i, line in enumerate(("생년월일과 현지 시각을 입력하세요. 이름은 저장할 때만 필요합니다.",
+                                  "성별과 출생지를 선택한 뒤 만세력을 계산하세요.",
+                                  "결과는 직접 저장할 때만 이 PC에 평문으로 남습니다."), 1):
+            ttk.Label(guide, text=f"{i:02}    {line}", font=self.font, wraplength=self.width-65).grid(
+                row=i, column=0, columnspan=2, sticky="w", pady=3)
+        self.count = tk.StringVar()
+        ttk.Label(guide, textvariable=self.count, foreground=TEAL, font=self.bold,
+                  wraplength=self.width-65).grid(row=4, column=0, columnspan=2, sticky="w", pady=(12, 0))
+
+    def build_list(self, unit):
+        ttk.Style(self.root).configure("Treeview", rowheight=round(36*unit), font=self.font)
+        body = ttk.Frame(self.library, padding=10)
+        body.pack(fill="x", pady=10)
+        body.configure(width=self.width, height=round(350*unit))
+        body.grid_propagate(False)
+        body.columnconfigure(0, weight=1)
+        body.rowconfigure(0, weight=1)
+        cols = ("이름·별명", "생년월일", "출생 시각", "저장 일시", "기록 ID")
+        self.tree = ttk.Treeview(body, show="headings", columns=cols, selectmode="browse", height=9)
+        for col, width in zip(cols, (121, 181, 82, 177, 90)):
+            self.tree.heading(col, text=col)
+            self.tree.column(col, width=round(width*unit), stretch=False, anchor="center")
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        y = ttk.Scrollbar(body, command=self.tree.yview)
+        x = ttk.Scrollbar(body, orient="horizontal", command=self.tree.xview)
+        y.grid(row=0, column=1, sticky="ns")
+        x.grid(row=1, column=0, sticky="ew")
+        self.tree.configure(xscrollcommand=x.set, yscrollcommand=y.set)
+        self.rules(self.library, "한 건을 선택하고 조회하세요. 같은 이름과 날짜는 저장 일시와 기록 ID로 구분합니다.")
+        self.delete_btn = ttk.Button(self.library, text="선택 삭제", command=self.delete_record)
+        self.delete_btn.pack(side="left", anchor="n")
+        self.open_btn = ttk.Button(self.library, text="선택한 명식 조회", command=self.open_record,
+                                  style="Primary.TButton")
+        self.open_btn.pack(side="right", anchor="n")
+
+    def go_home(self):
+        if self.busy:
+            return
+        self.show_page(0)
+        self.render()
+        self.pending = None
+        self.summary.set("")
+        self.tree.delete(*self.tree.get_children())
+        try:
+            count = len(self.records.summaries())
+            self.count.set(f"저장된 만세력  {count}건" if count else "저장된 만세력  0건  ·  아직 저장한 명식이 없습니다.")
+            self.list_btn.configure(state="normal" if count else "disabled")
+        except RecordError as exc:
+            self.count.set(f"저장 건수 확인 실패  ·  {exc}")
+            self.list_btn.configure(state="disabled")
+
+    def new(self):
+        for var in (self.name, self.date, self.time, self.sex, self.place, self.lon, self.lat):
+            var.set("")
+        self.check.set(False)
+        self.cal.set("양력")
+        self.mode.set("주소")
+        self.show_page(1)
+
+    def browse(self):
+        try:
+            rows = self.records.summaries()
+        except RecordError as exc:
+            messagebox.showerror("저장 목록 오류", str(exc), parent=self.root)
+            return
+        if not rows:
+            self.go_home()
+            return
+        self.tree.delete(*self.tree.get_children())
+        metrics = font.Font(root=self.root, font=self.font)
+        name_width = max(metrics.measure(info["name"]) for _, info, _ in rows)
+        self.tree.column("이름·별명", width=max(name_width + 18, round(self.width * 0.17)))
+        for key, info, saved in rows:
+            date = f"{info['cal']} {info['leap']} {info['date']}".replace("  ", " ")
+            self.tree.insert("", "end", iid=key, values=(info["name"], date, info["time"],
+                             saved[:19].replace("T", " "), key[:8]))
+        self.show_page(3)
+
+    def selected(self):
+        selected = self.tree.selection()
+        if len(selected) == 1:
+            return selected[0]
+        messagebox.showinfo("명식 선택", "목록에서 한 건을 선택하세요.", parent=self.root)
+
+    def delete_record(self):
+        key = self.selected()
+        if not key:
+            return
+        label = self.tree.set(key, "이름·별명")
+        if messagebox.askyesno("명식 삭제", f"{label} · 기록 {key[:8]} 한 건을 삭제할까요? 되돌릴 수 없습니다.",
+                               default="no", parent=self.root):
+            try:
+                self.records.delete(key)
+                self.browse()
+            except RecordError as exc:
+                messagebox.showerror("삭제 오류", str(exc), parent=self.root)
+
+    def open_record(self):
+        key = self.selected()
+        if not key:
+            return
+        try:
+            data = self.records.get(key)
+            self.show_page(4)
+            self.present(data["input"], data["result"], data["charts"],
+                         f"저장 {data['saved'].replace('T', ' ')}   ·   v{data['app']}   ·   ID {key[:8]}")
+        except (RecordError, ValueError, KeyError, IndexError, TypeError, AttributeError):
+            self.show_page(3)
+            messagebox.showerror("조회 오류", "기록을 읽을 수 없습니다. DB 형식과 손상 여부를 확인하세요.",
+                                 parent=self.root)
+
+    def changed(self, *_):
+        self.revision += 1
+        self.pending = None
+        self.exit_btn.configure(text="저장하지 않고 종료")
+        self.save_btn.configure(state="disabled", text="만세력 저장")
+        if self.page == 2 and (self.busy or self.luck is not None):
+            self.render()
+            self.summary.set("")
+            self.corrected.set("입력이 변경되었습니다. 다시 계산하세요.")
+
+    def present(self, info, result, charts, stamp=""):
+        status = STATUS[result["kasi_verification"]["status"]]
+        location = result.get("place", {}).get("name", "직접 입력")
+        coords = f"동경 {result['longitude_east']}°"
+        if result["latitude_north"] is not None:
+            coords += f"  북위 {result['latitude_north']}°"
+        original = f"{info['cal']} {info['leap']} {info['date']}  {info['time']} {info['fold']}"
+        query = f"검색 {info['address']}  →  " if info["address"] else ""
+        self.summary.set(f"{info['name'] or '익명'}   ·   {info['sex']}   ·   {original}\n"
+                         f"{query}{location}  ·  {coords}\nKASI  {status}" + ("\n"+stamp if stamp else ""))
+        corrected = result["true_solar_time"][:19].replace("T", " ")
+        self.corrected.set(f"진태양시   {corrected}   (총 보정 {result['total_clock_correction_minutes']:+.2f}분)")
+        self.render(result, charts)
+
+    def save_record(self):
+        if self.page != 2 or self.busy or not self.pending:
+            return
+        try:
+            key = self.records.save(self.pending)
+        except RecordError as exc:
+            messagebox.showerror("저장 오류", str(exc), parent=self.root)
+            return
+        self.pending = None
+        self.save_btn.configure(state="disabled", text=f"저장 완료 · {key[:8]}")
+        self.exit_btn.configure(text="종료")
+
+    def toggle_key(self, *_):
+        active = self.check.get() and self.custom.get()
+        self.custom_btn.configure(state="normal" if self.check.get() else "disabled")
+        self.pick_btn.configure(state="normal" if active else "disabled")
+        self.restore_btn.configure(state="normal" if active else "disabled")
+        self.key_label.set((self.key_path.get() or "파일을 선택해야 비교할 수 있습니다.") if active
+                           else "기본 경로  ·  Windows 문서(Documents) / saju_dataportal_api_key.txt")
+
+    def pick_key(self):
+        if self.custom.get() and self.check.get():
+            try:
+                selected = filedialog.askopenfilename(parent=self.root, title="인증키 파일 선택",
+                                                      filetypes=[("모든 파일", "*")])
+            except (OSError, tk.TclError):
+                selected = ""
+                messagebox.showerror("파일 선택", "파일 선택창을 열 수 없습니다.", parent=self.root)
+            self.key_path.set(selected or "")
+
+    def restore_key(self):
+        self.key_path.set("")
+        self.custom.set(False)
+
     def layout(self, event=None):
         width, height = self.view.winfo_width(), self.view.winfo_height()
         outer = self.p2.master
-        expanded = self.page == 2 and getattr(self, "luck", None) is not None
+        expanded = self.page in (2, 4) and getattr(self, "luck", None) is not None
         target = max(outer.winfo_reqwidth(), min(width, self.width*2)) if expanded else 0
         self.view.itemconfigure(self.window, width=target)
         left, _, right, h = self.view.bbox(self.window)
@@ -150,7 +365,7 @@ class App:
             self.horizontal.grid_remove()
 
     def wheel(self, event):
-        if event.widget not in (self.output, self.selection):
+        if event.widget not in (self.output, self.selection, self.tree):
             self.view.yview_scroll(-1 if event.num == 4 or event.delta > 0 else 1, "units")
 
     def reveal(self, event):
@@ -196,24 +411,27 @@ class App:
 
     def build_first(self):
         card = self.card(self.p1, "생년월일과 출생시간")
-        row = self.row(card, 1, "달력 종류")
+        row = self.row(card, 1, "이름 또는 별명")
+        self.name_entry = self.entry(row, self.name, 16, 12)
+        ttk.Label(row, text="저장 시 필수 · 최대 40자", foreground=MUTED).pack(side="left")
+        row = self.row(card, 2, "달력 종류")
         self.choice(row, self.cal, "양력")
         self.choice(row, self.cal, "음력")
-        row = self.row(card, 2, "생년월일")
+        row = self.row(card, 3, "생년월일")
         self.date_entry = self.entry(row, self.date, 13)
         ttk.Label(row, text="19800125  또는  1980-01-25", foreground=MUTED).pack(side="left")
-        row = self.row(card, 3, "음력 구분")
+        row = self.row(card, 4, "음력 구분")
         self.regular_btn = self.choice(row, self.leap, "평달")
         self.leap_btn = self.choice(row, self.leap, "윤달")
         ttk.Label(card, textvariable=self.hint, foreground=TEAL, wraplength=round(self.width*.7)).grid(
-            row=4, column=1, sticky="w", pady=(0, 8))
-        row = self.row(card, 5, "출생시간")
+            row=5, column=1, sticky="w", pady=(0, 8))
+        row = self.row(card, 6, "출생시간")
         self.time_entry = self.entry(row, self.time, 8)
         ttk.Label(row, text="24시간제  ·  HHMM", foreground=MUTED).pack(side="left")
         ttk.Label(card, text="오후 2시 40분 → 1440     오전 5시 5분 → 0505", font=self.bold).grid(
-            row=6, column=1, sticky="w", pady=4)
+            row=7, column=1, sticky="w", pady=4)
         self.fold_frame = ttk.Frame(card)
-        self.fold_frame.grid(row=7, column=0, columnspan=2, sticky="w", pady=8)
+        self.fold_frame.grid(row=8, column=0, columnspan=2, sticky="w", pady=8)
         ttk.Label(self.fold_frame, text="두 번 존재하는 시계시간입니다.").pack(side="left", padx=8)
         self.choice(self.fold_frame, self.fold, "첫째 시각", "첫째")
         self.choice(self.fold_frame, self.fold, "둘째 시각", "둘째")
@@ -228,7 +446,9 @@ class App:
                  font=self.font, padx=16, pady=10, wraplength=self.width-40).pack(fill="x", pady=(0, 12))
 
     def build_second(self):
-        card = self.card(self.p2, "성별과 출생지")
+        self.inputs = tk.Frame(self.p2, bg=BG)
+        self.return_btn = ttk.Button(self.p2, text="← 저장 목록", command=self.browse)
+        card = self.card(self.inputs, "성별과 출생지")
         row = self.row(card, 1, "대운 순역 기준")
         self.choice(row, self.sex, "남성", "남")
         self.choice(row, self.sex, "여성", "여")
@@ -240,7 +460,7 @@ class App:
         self.search_btn = ttk.Button(row, text="검색", command=self.find)
         self.search_btn.pack(side="left")
         row = self.row(card, 4, "대표 좌표 선택")
-        self.selection = ttk.Combobox(row, width=41, state="readonly", font=self.font)
+        self.selection = ttk.Combobox(row, textvariable=self.choice_text, width=41, state="readonly", font=self.font)
         self.selection.pack()
         row = self.row(card, 5, "직접 좌표")
         ttk.Label(row, text="동경 E  ").pack(side="left")
@@ -249,10 +469,20 @@ class App:
         self.lat_entry = self.entry(row, self.lat, 10, 14)
         ttk.Checkbutton(card, text="KASI 음양력·일진 비교 (선택, 공공데이터포털 인증키 필요)",
                         variable=self.check).grid(row=6, column=0, columnspan=2, sticky="w", pady=(8, 0))
-        self.rules(self.p2, "현지 시계시간에 당시 표준시·경도 보정과 날짜별 균시차를 적용합니다.\n"
+        keys = ttk.Frame(card)
+        keys.grid(row=7, column=0, columnspan=2, sticky="w", pady=4)
+        self.custom_btn = ttk.Checkbutton(keys, text="별도 인증키 파일 사용", variable=self.custom)
+        self.custom_btn.pack(side="left")
+        self.pick_btn = ttk.Button(keys, text="인증키 파일 선택…", command=self.pick_key)
+        self.pick_btn.pack(side="left", padx=8)
+        self.restore_btn = ttk.Button(keys, text="기본값으로 복원", command=self.restore_key)
+        self.restore_btn.pack(side="left")
+        ttk.Label(card, textvariable=self.key_label, wraplength=self.width-60, foreground=MUTED,
+                  font=(self.family, 10)).grid(row=8, column=0, columnspan=2, sticky="w")
+        self.rules(self.inputs, "현지 시계시간에 당시 표준시·경도 보정과 날짜별 균시차를 적용합니다.\n"
                    "표준 경도 135°E에서 127°E로 이동하면 경도 보정은 약 −32분입니다.\n"
                    "진태양시 23:00(자시)부터 다음 일주입니다. 시계시간 기준 경계는 날짜와 경도에 따라 달라집니다.")
-        nav = tk.Frame(self.p2, bg=BG)
+        nav = tk.Frame(self.inputs, bg=BG)
         nav.pack(fill="x", pady=(0, 12))
         self.back_btn = ttk.Button(nav, text="← Back   이전", command=lambda: self.show_page(1))
         self.back_btn.pack(side="left")
@@ -263,6 +493,18 @@ class App:
         result = ttk.Label(output, textvariable=self.corrected, font=(self.family, 13, "bold"),
                                 foreground=TEAL, wraplength=self.width-40)
         result.pack(anchor="w", pady=(0, 8))
+        ttk.Label(output, textvariable=self.summary, foreground=MUTED,
+                  wraplength=self.width-40).pack(anchor="w")
+        self.actions = ttk.Frame(output)
+        ttk.Label(self.actions, text="저장을 누르면 이 PC의 앱 폴더에 평문으로 저장됩니다.\n"
+                  "local_data/saju_records.sqlite3  ·  공용 PC에서는 별명을 권장합니다.",
+                  font=(self.family, 10), foreground=MUTED, wraplength=self.width-50).pack(anchor="w")
+        self.save_btn = ttk.Button(self.actions, text="만세력 저장", style="Primary.TButton",
+                                   command=self.save_record, state="disabled")
+        self.save_btn.pack(side="left", pady=5)
+        self.exit_btn = ttk.Button(self.actions, text="저장하지 않고 종료", command=self.close)
+        self.exit_btn.pack(side="right", pady=5)
+        ttk.Button(self.actions, text="홈으로", command=self.go_home).pack(side="right", padx=6)
         self.charts = ttk.Frame(output)
         self.charts.pack(fill="x")
         self.output = tk.Text(output, font=self.font, wrap="word", height=10, width=1,
@@ -282,7 +524,7 @@ class App:
         button.pack(side="right")
         return chart
 
-    def render(self, result=None):
+    def render(self, result=None, charts=None):
         for child in self.charts.winfo_children():
             child.destroy()
         self.natal = self.luck = None
@@ -293,7 +535,7 @@ class App:
             if warnings:
                 ttk.Label(self.charts, text="\n".join(warnings), foreground="#923221",
                           wraplength=self.width-40).pack(anchor="w")
-            natal, luck = tables(result)
+            natal, luck = charts
             self.natal = self.add_chart("원국", natal)
             ttk.Label(self.charts, text="지장간 십성은 일간 기준이며, 지지 십성은 정기를 사용합니다.\n원국과 대운의 12운성은 일간 기준이고 괄호 안은 각 기둥의 천간 기준입니다.",
                       font=(self.family, 10), foreground=MUTED, wraplength=self.width-40).pack(anchor="w", pady=5)
@@ -340,15 +582,24 @@ class App:
         self.view.xview_moveto(0)
         self.page=n
         self.layout()
-        self.p1.pack_forget()
-        self.p2.pack_forget()
-        if n==1:
-            self.step.set("1 / 2  ·  생년월일과 출생시간")
-            self.p1.pack(fill="both",expand=True)
-            self.date_entry.focus_set()
+        for panel in (self.p1, self.p2, self.home, self.library, self.inputs, self.return_btn, self.actions):
+            panel.pack_forget()
+        if n == 0:
+            self.header.pack_forget()
         else:
-            self.step.set("2 / 2  ·  성별, 출생지 및 만세력 결과")
-            self.p2.pack(fill="both",expand=True)
+            self.header.pack(fill="x", pady=(0, 12))
+        self.step.set(("시작하기", "1 / 2  ·  생년월일과 출생시간", "2 / 2  ·  성별과 출생지",
+                       "저장된 만세력", "저장 기록  ·  읽기 전용")[n])
+        (self.home, self.p1, self.p2, self.library, self.p2)[n].pack(fill="both", expand=True)
+        if n == 1:
+            self.date_entry.focus_set()
+        elif n == 2:
+            self.inputs.pack(before=self.output.master, fill="x")
+            self.actions.pack(before=self.charts, fill="x", pady=5)
+            self.summary.set("")
+            self.changed()
+        elif n == 4:
+            self.return_btn.pack(before=self.output.master, anchor="w", pady=(0, 8))
 
     def _birth(self):
         if not re.fullmatch(r"[0-9]{4}",self.time.get().strip()):
@@ -364,6 +615,9 @@ class App:
 
     def next_page(self):
         try:
+            name = self.name.get().strip()
+            if len(name) > 40 or not name.isprintable():
+                raise ValueError("이름 또는 별명은 40자 이내 한 줄로 입력하세요.")
             self._birth()
         except AmbiguousTimeError as exc:
             self.fold_frame.grid()
@@ -414,10 +668,24 @@ class App:
                 lon=float(self.lon.get())
                 lat=float(self.lat.get()) if self.lat.get().strip() else None
             mode="required" if self.check.get() else "off"
+            key_path = None
+            if self.check.get() and self.custom.get():
+                key_path = self.key_path.get()
+                if not key_path:
+                    raise ValueError("별도 인증키 파일을 선택하거나 기본값으로 복원하세요.")
+            info = dict(name=self.name.get().strip(), date=self.date.get().strip(),
+                        time=self.time.get().strip(), cal=self.cal.get(), leap=self.leap.get(),
+                        sex=self.sex.get(), fold=self.fold.get(), address=self.place.get().strip() if loc else "")
+            if len(info["address"]) > 120 or not info["address"].isprintable():
+                raise ValueError("주소는 한 줄로 120자 이내로 입력하세요.")
         except Exception as e:
             messagebox.showerror("입력 오류",str(e),parent=self.root)
             return
+        self.changed()
+        revision = self.revision
+        self.summary.set("")
         self.busy=True
+        self.home_btn.configure(state="disabled")
         self.btn.configure(state="disabled")
         self.back_btn.configure(state="disabled")
         self.corrected.set("진태양시와 만세력을 계산 중입니다…")
@@ -425,7 +693,7 @@ class App:
         def work():
             r=calculate(birth,sex,lon,lat,fold=fold)
             if loc:r["place"]=loc
-            r["kasi_verification"]=verify(r,mode)
+            r["kasi_verification"]=verify(r, mode, key_path=key_path)
             if mode=="required" and r["kasi_verification"]["status"]!="matched":
                 r["warnings"].append("공식 비교 미완료/불일치: 상담용 확정 자료로 사용하지 마세요.")
             return r
@@ -435,11 +703,20 @@ class App:
             self.busy=False
             self.btn.configure(state="normal")
             self.back_btn.configure(state="normal")
+            self.home_btn.configure(state="normal")
+            if self.revision != revision:
+                return
             try:
                 r=f.result()
-                corrected=r["true_solar_time"][:19].replace("T"," ")
-                self.corrected.set(f"진태양시   {corrected}   (총 보정 {r['total_clock_correction_minutes']:+.2f}분)")
-                self.render(r)
+                charts = tables(r)
+                self.present(info, r, charts)
+                if r["kasi_verification"]["status"] == "error":
+                    self.summary.set(self.summary.get()+"\n"+r["kasi_verification"].get("reason", "비교 실패"))
+                if info["name"]:
+                    self.pending = snapshot(info, r, charts)
+                    self.save_btn.configure(state="normal")
+                else:
+                    self.summary.set(self.summary.get()+"\n저장하려면 이전 단계에서 별명을 입력하고 다시 계산하세요.")
                 self.root.update_idletasks()
                 # Keep the time and the first lines visible even on a short display.
                 top = self.output.master.winfo_y() + self.p2.winfo_y()

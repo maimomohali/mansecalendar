@@ -1,5 +1,8 @@
 """Run on Windows desktop or a runner with GUI display; no network or key."""
 import time
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from mansecalendar.records import Records
 import tkinter as tk
 from mansecalendar.gui import App
 from mansecalendar.chart import COLORS
@@ -15,15 +18,115 @@ def wait_for(root, predicate, timeout=10):
         time.sleep(0.02)
     raise RuntimeError("GUI did not produce expected result")
 
+def saved_flow(app, records):
+    root = app.root
+    app.home_btn.invoke()
+    app.new_btn.invoke()
+    app.name.set("합성 새싹")
+    app.cal.set("음력")
+    app.date.set("20230201")
+    app.leap_btn.invoke()
+    app.time.set("1440")
+    app.next_btn.invoke()
+    app.sex.set("여")
+    app.place.set("경기도 화성시 향남읍")
+    app.search_btn.invoke()
+    assert app.save_btn.instate(["disabled"])
+    assert app.custom_btn.instate(["disabled"]) and app.pick_btn.instate(["disabled"])
+    app.check.set(True)
+    assert app.pick_btn.instate(["disabled"])
+    app.custom_btn.invoke()
+    assert app.pick_btn.instate(["!disabled"])
+    with patch("mansecalendar.gui.filedialog.askopenfilename", return_value=""), \
+         patch("mansecalendar.gui.messagebox.showerror") as alert, patch("mansecalendar.gui.verify") as check:
+        app.pick_btn.invoke()
+        app.btn.invoke()
+        assert alert.called and not app.busy
+        check.assert_not_called()
+    path = records.path.parent.parent / "synthetic.external"
+    path.write_text("dummy-session", encoding="utf-8")
+    with patch("mansecalendar.gui.filedialog.askopenfilename", return_value=str(path)):
+        app.pick_btn.invoke()
+        assert app.key_label.get() == str(path)
+    app.restore_btn.invoke()
+    assert not app.custom.get() and "Documents" in app.key_label.get()
+    app.custom_btn.invoke()
+    app.key_path.set(str(path))
+    app.check.set(False)
+    assert app.pick_btn.instate(["disabled"]) and str(path) not in app.key_label.get()
+    with patch("mansecalendar.verification.api_key") as read:
+        app.btn.invoke()
+        app.sex.set("남")
+        wait_for(root, lambda: not app.busy)
+        assert app.save_btn.instate(["disabled"]) and app.pending is None
+        app.btn.invoke()
+        wait_for(root, lambda: not app.busy)
+        read.assert_not_called()
+    app.sex.set("여")
+    assert app.save_btn.instate(["disabled"]) and app.luck is None
+    app.check.set(True)
+    assert not records.path.exists()
+    app.key_path.set(str(path) + ".missing")
+    with patch("mansecalendar.verification.documents") as docs, patch("mansecalendar.verification.fetch") as fetch:
+        app.btn.invoke()
+        wait_for(root, lambda: not app.busy)
+        assert "미검증 (오류)" in app.summary.get()
+        docs.assert_not_called()
+        fetch.assert_not_called()
+    app.key_path.set(str(path))
+    with patch("mansecalendar.verification.fetch", return_value={"lunar_match": False, "day_ganzhi_match": True}):
+        app.btn.invoke()
+        wait_for(root, lambda: not app.busy)
+        assert "불일치" in app.summary.get()
+        original = app.corrected.get()
+        app.save_btn.invoke()
+        app.save_btn.invoke()
+        assert len(records.summaries()) == 1
+        app.btn.invoke()
+        wait_for(root, lambda: not app.busy)
+        app.save_btn.invoke()
+    assert b"synthetic.external" not in records.path.read_bytes()
+    assert b"dummy-session" not in records.path.read_bytes()
+    app.home_btn.invoke()
+    assert "2건" in app.count.get()
+    app.list_btn.invoke()
+    first, second = app.tree.get_children()
+    app.tree.selection_set(first)
+    before = records.path.read_bytes()
+    with patch("mansecalendar.gui.calculate") as calc, patch("mansecalendar.gui.verify") as verify, \
+         patch("mansecalendar.gui.tables") as classify:
+        app.open_btn.invoke()
+        assert app.page == 4 and app.corrected.get() == original
+        assert all(s in app.summary.get() for s in ("합성 새싹", "윤달", "20230201", "1440", "불일치", "저장"))
+        assert not app.actions.winfo_manager() and not app.inputs.winfo_manager()
+        calc.assert_not_called()
+        verify.assert_not_called()
+        classify.assert_not_called()
+    assert before == records.path.read_bytes()
+    app.return_btn.invoke()
+    app.tree.selection_set(first)
+    with patch("mansecalendar.gui.messagebox.askyesno", return_value=False):
+        app.delete_btn.invoke()
+    assert len(records.summaries()) == 2
+    with patch("mansecalendar.gui.messagebox.askyesno", return_value=True):
+        app.delete_btn.invoke()
+    assert app.tree.get_children() == (second,)
+    print("GUI key selection, stale inputs, opt-in storage, recall and delete passed")
+
+
 def main():
     # Use the same --gui path as run_gui.bat. Pump Tk events in wait_for.
+    tmp = TemporaryDirectory()
+    records = Records(Path(tmp.name)/"local_data"/"test.sqlite3")
     instances = []
-    with patch("mansecalendar.gui.App", side_effect=lambda root: instances.append(App(root))), patch.object(tk.Tk, "mainloop"):
+    with patch("mansecalendar.gui.App", side_effect=lambda root: instances.append(App(root, records))), patch.object(tk.Tk, "mainloop"):
         assert launch(["--gui"]) == 0
     app, = instances
     root = app.root
     root.update()
     try:
+        assert app.page == 0 and "0건" in app.count.get() and not records.path.exists()
+        app.new_btn.invoke()
         # Page 1: input validation, 24-hour shorthand, Next/Back.
         assert app.page==1 and app.p1.winfo_manager()=="pack"
         assert app.p2.winfo_manager()==""
@@ -171,8 +274,30 @@ def main():
             alert.assert_called_once_with("API 인증키 만료",EXPIRED_REASON,parent=root)
             assert "인증키 만료" in app.output.get("1.0","end")
         print("GUI expired key alert passed")
+        assert app.save_btn.instate(["disabled"]) and not records.path.exists()
+        saved_flow(app, records)
     finally:
         app.close()
+    try:
+        restarted = App(tk.Tk(), records)
+        assert "1건" in restarted.count.get() and not restarted.key_path.get()
+        restarted.new_btn.invoke()
+        restarted.date.set("20240101")
+        restarted.time.set("1200")
+        restarted.next_btn.invoke()
+        restarted.sex.set("남")
+        restarted.mode.set("경도/위도")
+        restarted.lon.set("127")
+        restarted.btn.invoke()
+        wait_for(restarted.root, lambda: not restarted.busy)
+        restarted.exit_btn.invoke()
+        assert len(records.summaries()) == 1
+        records.path.write_bytes(b"synthetic bad database")
+        broken = App(tk.Tk(), records)
+        assert "확인 실패" in broken.count.get() and "0건" not in broken.count.get()
+        broken.close()
+    finally:
+        tmp.cleanup()
 
 if __name__=="__main__":
     main()

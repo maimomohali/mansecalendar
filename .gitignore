@@ -20,3 +20,11 @@ dist/
 *.spec
 KR.zip
 KR.txt
+local_data/
+*.sqlite*
+*.db
+*.db-*
+*.db3*
+venv/
+env/
+.venv*/

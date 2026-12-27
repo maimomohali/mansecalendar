@@ -98,4 +98,5 @@ class Chart(tk.Frame):
         self.clipboard_clear()
         self.clipboard_append(tsv(self.rows))
         button.configure(text="복사 완료")
-        button.after(1500, lambda: button.configure(text="표 복사"))
+        timer = button.after(1500, lambda: button.configure(text="표 복사"))
+        button.bind("<Destroy>", lambda _: button.after_cancel(timer), add="+")

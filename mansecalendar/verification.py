@@ -33,8 +33,8 @@ def documents():
             finally: ctypes.windll.ole32.CoTaskMemFree(out)
     return Path.home()/"Documents"
 
-def api_key():
-    path=documents()/KEY_NAME
+def api_key(path=None):
+    path = documents()/KEY_NAME if path is None else Path(path)
     if not path.is_file(): return None
     with path.open(encoding="utf-8-sig") as f:
         key=f.read(4097).strip()
@@ -101,11 +101,14 @@ def parse(data,d):
     day_match=(bool(chars) or bool(hangul)) and (not chars or "".join(chars)==expected_cn) and (not hangul or "".join(hangul)==expected_ko)
     return {"date":d.isoformat(),"lunar_match":lunar==lunar_info(d),"day_ganzhi_match":bool(day_match)}
 
-def verify(result, mode="auto"):
+def verify(result, mode="auto", *, key_path=None):
     if mode=="off": return {"status":"not_requested"}
-    try: key=api_key()
+    try: key=api_key() if key_path is None else api_key(key_path)
     except Exception: return {"status":"error","reason":"인증키 파일을 확인하세요."}
-    if key is None: return {"status":"no_key"}
+    if key is None:
+        if key_path is not None:
+            return {"status":"error", "reason":"선택한 인증키 파일을 확인하세요."}
+        return {"status":"no_key"}
     try:
         dates=sorted({date.fromisoformat(result["civil_birth"][:10]),date.fromisoformat(result["day_pillar_date"])})
         checks=[fetch(d,key) for d in dates]
