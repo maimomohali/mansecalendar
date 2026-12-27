@@ -2,8 +2,9 @@
 import tkinter as tk
 from tkinter import font, ttk
 
-from .classification import Symbol, tsv
+from .classification import RELATIONS, Symbol, tsv
 
+TEN_STARS = frozenset(star for pair in RELATIONS for star in pair)
 INK = "#16334a"
 SELECTED = "#1057b1"
 HOVER = "#77b4ef"
@@ -181,9 +182,21 @@ class Chart(tk.Frame):
                 tk.Label(frame, text=f"{value.reading} · {value.element}", font=(self.family, 9),
                          bg=bg, fg=fg, bd=0, padx=0, pady=0).pack()
             return frame
-        return tk.Label(parent, text=value, font=(self.family, 10, "normal" if row else "bold"),
+        # Keep the stored and copied hidden stem intact, styling only its ten star.
+        if self.natal:
+            stem, _, star = value.partition(" ")
+            if star in TEN_STARS:
+                frame = tk.Frame(parent, bg="white", padx=3)
+                frame.grid_anchor("center")
+                for j, (text, weight) in enumerate(((stem + " ", "normal"), (star, "bold"))):
+                    tk.Label(frame, text=text, font=(self.family, 10, weight), fg=INK,
+                             bg="white", bd=0, padx=0, pady=0).grid(row=0, column=j)
+                return frame
+        is_star = value in TEN_STARS
+        weight = "bold" if not row or is_star else "normal"
+        return tk.Label(parent, text=value, font=(self.family, 10, weight),
                         fg="white" if not row else INK, bg=HEADER if not row else "white",
-                        bd=0, padx=3, pady=0)
+                        bd=0, padx=3, pady=1 if is_star else 0)
 
     def copy(self, button):
         self.clipboard_clear()

@@ -722,7 +722,11 @@ class App:
                 ttk.Label(self.charts, text="\n".join(warnings), foreground="#923221",
                           wraplength=self.width-40).pack(anchor="w")
             natal, luck = charts
-            self.natal = chart_block(self.charts, self.family, "원국", natal, natal=True)
+            # Keep the four pillars together while the longer period charts can grow.
+            pillars = ttk.Frame(self.charts)
+            pillars.pack()
+            ttk.Frame(pillars, width=self.width - 20, height=1).pack()
+            self.natal = chart_block(pillars, self.family, "원국", natal, natal=True)
             ttk.Label(self.natal.bar, text="십성은 일간 기준, 지지는 정기 사용  ·  12운성은 일간 기준, 괄호 안은 각 기둥의 천간 기준",
                       style="Chart.TLabel", foreground=MUTED, wraplength=self.width-160).pack(side="left", padx=10)
             if self.page == 4:
