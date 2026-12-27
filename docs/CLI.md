@@ -2,6 +2,8 @@
 
 CLI는 [v0.5.1 소스판](../README.md#windows-설치-및-실행)에서 사용합니다. [Windows Python 환경 설치 안내](PYTHON_SETUP.md)에 따라 [`install_python_env.bat`](../install_python_env.bat)을 실행한 뒤 소스 폴더에서 명령을 입력하세요. GitHub에서는 완성된 실행 파일과 설치 파일을 제공하지 않습니다. [직접 만든 Windows 설치판](WINDOWS_BUILD.md)은 GUI용입니다.
 
+빌드 관리자에서 **개발환경 구성**을 마친 경우에는 아래 명령의 `.venv`를 `.venv-build`로 바꾸면 됩니다. CLI 사용을 위해 환경을 두 번 만들 필요는 없습니다.
+
 v0.5.1의 기록 암호화, 기존 평문 기록 변환과 미사용 10분 후 자동 종료는 Windows GUI 기능입니다. CLI는 명식 데이터베이스를 읽거나 쓰지 않으며 기존 기록을 변환하지 않습니다. 콘솔의 JSON과 사용자가 별도로 저장하는 출력 파일에는 명식 저장용 암호화가 적용되지 않습니다. [개인정보 처리방침](PRIVACY.md)
 
 ## 계산 요청 예시

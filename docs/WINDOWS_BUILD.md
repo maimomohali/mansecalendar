@@ -4,9 +4,26 @@ v0.5.1 소스에서 홈 화면 문구를 바꾸고, 변경한 앱을 설치할 �
 
 이 문서는 내 PC에서 MSI를 직접 만드는 절차입니다. [Microsoft Store판 MSIX 빌드 안내](STORE_BUILD.md)는 별도로 제공합니다.
 
+## 화면에서 시작하기
+
+처음에는 [빌드 관리자 사용법](../README.md#windows-설치-및-실행)을 따라 해 보세요. 압축을 푼 폴더에서 [`Build_Manager.bat`](../Build_Manager.bat)을 더블클릭하고 **한 번에 MSI 만들기**를 누르면 됩니다. 설치 대상은 Windows 11 x64입니다. **결과 폴더 열기**로 `dist` 폴더를 확인하세요.
+
+빌드 관리자는 호환되는 Python을 찾지 못하면 사용자의 동의를 받아 [공식 CPython ZIP](https://www.python.org/ftp/python/3.13.17/python-3.13.17-amd64.zip)을 내려받습니다. 기존 Windows CI와 같은 SHA-256을 확인한 뒤 이 프로젝트의 `.venv-runtime`에만 풉니다. 다른 라이브러리는 `.venv-build`에 설치합니다. 실행 파일을 만들 때 PyInstaller가 Python과 필요한 자료를 모으고, MSI를 만들 때 python-msilib가 그 결과에 설치 및 바로가기 정보를 더합니다.
+
+| 멈춘 단계 | 해결 방법 |
+|---|---|
+| 창이 열리기 전 | 전체 압축을 풀었는지 확인하세요. 다운로드가 제한되면 아래의 공식 Python을 직접 설치하세요. 보안 정책은 바꾸지 마세요. |
+| 환경 준비·패키지 설치 | 인터넷 연결과 폴더 쓰기 권한을 확인한 뒤 **개발환경 구성**을 다시 누르세요. 폴더를 옮겼거나 버전이 맞지 않으면 짧은 경로에 새로 복제하세요. |
+| 테스트 | 아래 2절에서 해당 명령을 따로 실행해 수정한 코드를 확인하세요. 개인정보나 키가 포함된 출력은 공개하지 마세요. |
+| EXE·MSI 빌드 | 이전 설치 프로그램 창을 닫고 디스크 여유 공간을 확인하세요. 실패 후에는 예전 파일을 새 결과로 사용하지 마세요. |
+
+## 명령 프롬프트로 직접 빌드하기
+
+빌드 관리자에서 이미 **개발환경 구성**에 성공했다면 새 명령 프롬프트에서 `.venv-build\Scripts\activate.bat`을 실행하고 2절부터 시작하세요. 직접 별도 환경을 만드는 경우에만 1절의 `.venv`를 사용하세요.
+
 ## 1. 연습용 소스와 Python 준비하기
 
-1. 실제 명식이나 인증키가 없는 별도의 Windows 11 x64 환경에서 연습하세요. 설치 전 상태로 되돌릴 수 있는 가상 머신을 권합니다. [작업 브랜치 `windows/setup-0.5.0`](https://github.com/maimomohali/mansecalendar/tree/windows/setup-0.5.0)에서 **Code → Download ZIP**을 선택하고 새 폴더에 풉니다. 브랜치 이름과 앱 버전이 다릅니다. [버전 정보](../mansecalendar/__init__.py)에서 `0.5.1`을 확인하세요.
+1. 실제 명식이나 인증키가 없는 별도의 Windows 11 x64 환경에서 연습하세요. 설치 전 상태로 되돌릴 수 있는 가상 머신을 권합니다. [공식 저장소 `main`](https://github.com/maimomohali/mansecalendar/tree/main)에서 **Code → Download ZIP**을 선택하고 새 폴더에 풉니다. [버전 정보](../mansecalendar/__init__.py)에서 `0.5.1`을 확인하세요.
 2. [공식 Python 3.13.17](https://www.python.org/downloads/release/python-31317/)에서 **Windows installer (64-bit)** 를 받아 설치합니다. `pip`, `tcl/tk and IDLE`, Python 실행기(`py`)를 포함하세요. 소스를 실행할 때보다 설치 파일을 만들 때 Python 버전 조건이 더 엄격합니다.
 3. 파일 탐색기에서 `requirements-windows-build.txt`와 `mansecalendar`가 함께 보이는 소스 폴더를 엽니다. 주소 표시줄에 `cmd`를 입력하고 Enter를 누릅니다. 아래 명령은 모두 이 **명령 프롬프트**에서 한 줄씩 실행하세요. 오류가 나면 다음 단계로 넘어가지 마세요.
 
@@ -38,11 +55,16 @@ python -m unittest discover -s tests -v
 python -m mansecalendar --calendar lunar --date 20230201 --leap --time 1440 --sex female --longitude 127 --verify off
 python -m tests.gui_smoke
 python -m tests.privacy_audit
+python -m tests.windows_privacy_flow
 ```
 
 두 번째 명령은 가상의 윤달 입력입니다. JSON에 `schema_version`이 `1.0`, `kasi_verification.status`가 `not_requested`로 표시되는지 확인하세요. GUI 검사는 임시 DB와 모의 인증키로 Tk 창을 열고 닫습니다. 개인정보 검사는 명식 처리 중의 파일 접근과 통신 여부를 점검합니다. [검증 항목](VALIDATION.md)도 참고하세요.
 
-## 3. MSI 만들기
+## 3. EXE 또는 MSI 만들기
+
+**실행 폴더만 만들려면** `python -m scripts.windows_build --exe`를 실행합니다. `dist\MomoManseCalendar\MomoManseCalendar.exe`를 같은 폴더의 `_internal`과 함께 사용하세요. 기존 폴더는 그대로 두고 새 폴더 이름에 번호를 붙입니다.
+
+**설치 파일 한 개를 만들려면** 아래 명령을 사용하세요. 이 명령은 필요한 EXE를 자체적으로 생성합니다. 명령줄에서는 GUI의 테스트와 교체 확인을 자동으로 실행하지 않습니다.
 
 다시 빌드하면 `dist`의 같은 이름 파일이 교체됩니다. 이전 결과를 보관하려면 먼저 별도 폴더에 복사하세요.
 

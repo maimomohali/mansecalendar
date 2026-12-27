@@ -1,5 +1,7 @@
 # Windows에서 모모의 만세력 소스판 실행하기
 
+설치 파일을 만들거나 소스 실행과 테스트를 한 창에서 하려면 [빌드 관리자](../README.md#windows-설치-및-실행)를 사용하세요. 빌드 관리자가 준비하는 `.venv-build`와 아래 소스 실행용 `.venv`는 별개의 환경입니다.
+
 처음 한 번은 Python과 앱 전용 환경을 준비합니다. 그다음부터는 **`run_gui.bat`만 더블클릭**하세요. 이 안내는 GitHub의 Python 소스판을 대상으로 합니다.
 
 ## 1. Python 3.12 이상 준비하기
@@ -10,9 +12,9 @@
    - **Windows installer (64-bit)** 를 이용한다면 현재 사용자용으로 `pip`, `tcl/tk and IDLE`, Python 실행기(`py`)를 포함해 설치하세요. 임베디드 패키지는 이 실습에 필요한 구성품이 빠져 있습니다.
 3. 명령 프롬프트를 새로 열고 `py -3 -m tkinter` 또는 `python -m tkinter`를 실행합니다. 작은 Tk 창이 뜨면 닫으세요. [Python 공식 Windows 안내](https://docs.python.org/3/using/windows.html)
 
-## 2. 작업 브랜치의 소스 내려받기
+## 2. main의 소스 내려받기
 
-[공식 저장소의 `windows/setup-0.5.0` 브랜치](https://github.com/maimomohali/mansecalendar/tree/windows/setup-0.5.0)에서 **Code → Download ZIP**을 선택하세요. 브랜치 이름은 앱 화면의 버전과 다를 수 있습니다.
+[공식 저장소의 `main` 브랜치](https://github.com/maimomohali/mansecalendar/tree/main)에서 **Code → Download ZIP**을 선택하세요.
 
 압축 파일을 마우스 오른쪽 버튼으로 눌러 **모두 추출**을 선택합니다. 본인만 사용하는 새 로컬 폴더를 권장합니다. 폴더 이름에 한글이나 공백이 있어도 됩니다. 동기화·공유 폴더는 피하고, 기존 설치나 기록이 있는 폴더 위에 풀지 마세요.
 

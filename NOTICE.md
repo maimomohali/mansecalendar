@@ -7,7 +7,7 @@
 | astronomy-engine | 2.1.19, Don Cross | [MIT](https://github.com/cosinekitty/astronomy/blob/master/LICENSE) |
 | korean-lunar-calendar | 0.4.0, Jinil Lee | [MIT, 프로젝트](https://github.com/usingsky/korean_lunar_calendar_py) |
 | tzdata | 2026.6, Python tzdata maintainers | Apache-2.0 (배포 패키지 LICENSE), [프로젝트](https://github.com/python/tzdata), IANA TZDB 데이터 별도 public-domain notice |
-| Python / Tcl/Tk | 소스판은 사용자가 설치, 직접 빌드하는 MSI와 스토어용 MSIX에는 CPython 3.13.17과 Tcl/Tk 포함 | [Python 라이선스](https://docs.python.org/3/license.html), [Tcl/Tk 라이선스](https://www.tcl-lang.org/software/tcltk/license.html) |
+| Python / Tcl/Tk | 빌드 관리자는 사용자 동의 시 공식 ZIP을 로컬에 준비, 직접 빌드하는 EXE·MSI와 스토어용 MSIX에는 CPython 3.13.17과 Tcl/Tk 포함 | [Python 라이선스](https://docs.python.org/3/license.html), [Tcl/Tk 라이선스](https://www.tcl-lang.org/software/tcltk/license.html) |
 | GeoNames | KR.zip, 2026-12-27 snapshot | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [공식 데이터 제공 및 상업 사용 허용 안내](https://www.geonames.org/export/) |
 | KASI 음양력 정보 | data.go.kr 서비스 15012679 | [이용허락범위 제한 없음, 무료](https://www.data.go.kr/data/15012679/openapi.do). 개별 키, 이용 조건·트래픽 준수 |
 
@@ -48,15 +48,19 @@ GUI에서 KASI 비교를 선택한 경우 공공데이터포털 API에 인증키
 
 ## v0.5.0 Windows 11 x64 설치판
 
-- [Windows 구성품과 권리 고지](https://github.com/maimomohali/mansecalendar/blob/windows/setup-0.5.0/docs/WINDOWS_NOTICES.md)는 설치 폴더의 `WINDOWS_NOTICES.md`에서도 읽을 수 있습니다. `LICENSE`, 이 문서 및 `licenses/`의 원문 사본을 함께 유지하세요.
+- [Windows 구성품과 권리 고지](https://github.com/maimomohali/mansecalendar/blob/main/docs/WINDOWS_NOTICES.md)는 설치 폴더의 `WINDOWS_NOTICES.md`에서도 읽을 수 있습니다. `LICENSE`, 이 문서 및 `licenses/`의 원문 사본을 함께 유지하세요.
 - 첫 화면의 동자 PNG를 그대로 사용해 16~256픽셀의 아이콘을 만들었습니다. 앱과 설치 프로그램의 아이콘에 같은 그림을 씁니다. 새 글꼴이나 외부 아이콘을 포함하지 않습니다.
 - Python 배포본 안의 Microsoft 구성 요소는 Windows용 별도 사용 조건을 따릅니다. 설치 전에 조건을 확인하세요. 앱 코드의 MIT 및 GeoNames의 CC BY 4.0을 다른 구성품에 일괄 적용하지 않습니다.
 - 당시 설치판은 게시자 코드 서명이 없었으며 v0.5.0 MSI는 GitHub에서 제거했습니다. 개인 기록이나 인증키를 설치 파일에 넣지 않습니다.
 
 ## v0.5.1 Windows 계정별 기록 보호
 
-GitHub에서는 [소스 코드와 배치 파일](https://github.com/maimomohali/mansecalendar/tree/windows/setup-0.5.0), [Python 실행 환경 안내](https://github.com/maimomohali/mansecalendar/blob/windows/setup-0.5.0/docs/PYTHON_SETUP.md), [직접 빌드하는 방법](https://github.com/maimomohali/mansecalendar/blob/windows/setup-0.5.0/docs/WINDOWS_BUILD.md)을 제공합니다. 완성된 EXE·MSI·MSIX 파일은 GitHub에서 배포하지 않습니다.
+GitHub에서는 [소스 코드와 배치 파일](https://github.com/maimomohali/mansecalendar/tree/main), [Python 실행 환경 안내](https://github.com/maimomohali/mansecalendar/blob/main/docs/PYTHON_SETUP.md), [직접 빌드하는 방법](https://github.com/maimomohali/mansecalendar/blob/main/docs/WINDOWS_BUILD.md)을 제공합니다. 완성된 EXE·MSI·MSIX 파일은 GitHub에서 배포하지 않습니다.
 
 - Windows용 MSI·MSIX와 소스판 GUI는 Microsoft의 [Windows 데이터 보호 API(DPAPI)](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)를 호출합니다. 운영체제가 제공하는 기능이며 앱에 별도 암호화 라이브러리를 추가하지 않습니다. 명식 계산 엔진과 명령줄 도구는 이 기록 보호 기능을 사용하지 않습니다.
 - 이름과 저장 일시 등 각 명식의 내용을 현재 Windows 사용자 계정으로 암호화합니다. 내부 식별자와 손상 확인용 값 등 일부 관리 정보는 평문으로 남습니다. v0.5.0 MSI와 이전 소스판의 평문 기록은 사용자가 **기존 기록 암호화**에 동의하기 전까지 읽기 전용입니다. 변환해도 외부 사본은 원래 상태로 남습니다.
-- 암호화 여부와 관계없이 실제 명식, 기록 DB·보조 파일, 백업과 인증키는 공개 배포물에 포함하지 않습니다. [개인정보 처리방침](https://github.com/maimomohali/mansecalendar/blob/windows/setup-0.5.0/docs/PRIVACY.md)과 [Windows 구성품 고지](https://github.com/maimomohali/mansecalendar/blob/windows/setup-0.5.0/docs/WINDOWS_NOTICES.md)를 참조하세요.
+- 암호화 여부와 관계없이 실제 명식, 기록 DB·보조 파일, 백업과 인증키는 공개 배포물에 포함하지 않습니다. [개인정보 처리방침](https://github.com/maimomohali/mansecalendar/blob/main/docs/PRIVACY.md)과 [Windows 구성품 고지](https://github.com/maimomohali/mansecalendar/blob/main/docs/WINDOWS_NOTICES.md)를 참조하세요.
+
+## Windows 빌드 관리자
+
+빌드 관리자와 화면 안내는 자체 제작했습니다. [공식 CPython 3.13.17 x64](https://www.python.org/downloads/release/python-31317/)와 기존 패키지 목록을 그대로 사용합니다. 동자 이미지는 앱과 같은 원본을 사용했습니다. 실행 폴더를 만들 때도 MSI와 동일한 구성품 고지와 라이선스 원문을 포함합니다. 빌드용 Python 환경과 테스트 결과는 GitHub에 배포하지 않습니다.

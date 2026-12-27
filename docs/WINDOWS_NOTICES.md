@@ -1,10 +1,10 @@
 # 모모의 만세력 v0.5.1 Windows 설치판의 출처와 이용 조건
 
-Windows 11 x64에서 [직접 빌드하는 MSI](https://github.com/maimomohali/mansecalendar/blob/windows/setup-0.5.0/docs/WINDOWS_BUILD.md)와 Microsoft Store용 MSIX의 앱 구성품에 적용하는 고지입니다. GitHub에서는 소스와 빌드 방법을 제공하며 완성된 실행 파일이나 설치 파일은 배포하지 않습니다. 설치 폴더의 `LICENSE`, `NOTICE.md`, `licenses` 폴더를 함께 보관하세요. 아래 설명은 원문을 읽기 위한 안내입니다. 재배포할 때는 사용한 버전의 원문과 저작권 표시를 유지하고 변경한 부분과 적용 조건을 밝히세요. 개별 이용이나 재배포의 적법성을 보증하지 않습니다.
+Windows 11 x64에서 [직접 빌드하는 EXE 폴더·MSI](https://github.com/maimomohali/mansecalendar/blob/main/docs/WINDOWS_BUILD.md)와 Microsoft Store용 MSIX의 앱 구성품에 적용하는 고지입니다. GitHub에서는 소스와 빌드 방법을 제공하며 완성된 실행 파일이나 설치 파일은 배포하지 않습니다. 설치 폴더의 `LICENSE`, `NOTICE.md`, `licenses` 폴더를 함께 보관하세요. 아래 설명은 원문을 읽기 위한 안내입니다. 재배포할 때는 사용한 버전의 원문과 저작권 표시를 유지하고 변경한 부분과 적용 조건을 밝히세요. 개별 이용이나 재배포의 적법성을 보증하지 않습니다.
 
 ## 사용자와 재배포자가 확인할 사항
 
-- **자체 코드** 두 배포 형태 모두 [mansecalendar 기여자](https://github.com/maimomohali/mansecalendar)의 MIT 조건을 따릅니다. 상업적 이용, 수정, 판매와 재배포가 가능하며 복제본이나 상당 부분에 저작권 및 허락 문구를 포함해야 합니다. 앱 폴더의 `LICENSE`에 원문이 있습니다.
+- **자체 코드** 모든 배포 형태는 [mansecalendar 기여자](https://github.com/maimomohali/mansecalendar)의 MIT 조건을 따릅니다. 상업적 이용, 수정, 판매와 재배포가 가능하며 복제본이나 상당 부분에 저작권 및 허락 문구를 포함해야 합니다. 앱 폴더의 `LICENSE`에 원문이 있습니다.
 - **그림과 아이콘** 프로젝트에서 텍스트 설명으로 만든 `momo.png`의 출처와 권리 범위는 `NOTICE.md`에 있습니다. Windows 아이콘은 이 파일을 16~256픽셀의 여러 크기로 변환해 만들었습니다. 프로젝트가 허락할 수 있는 범위에서 MIT 조건을 적용합니다. 글꼴 파일을 추가로 배포하지 않습니다.
 - **지명 데이터** [GeoNames](https://www.geonames.org/export/)의 대한민국 자료(KR.zip, 2026-12-27 기준)를 가공한 `places.csv.gz`에는 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)이 적용됩니다. 상업적 이용, 수정 및 재배포가 가능합니다. 원출처, 라이선스 링크와 변경 내역을 유지하고 추가 변경도 표시하세요. 행정구역 3,640건을 선별하고 한글 별칭·상위 지명·좌표 등을 정리해 압축 CSV로 바꾸었습니다. 상세 내역과 원본 확인값은 `NOTICE.md`에 있습니다.
 - **Windows 구성 요소** Microsoft Corporation의 배포 가능 코드는 아래 Windows 추가 조건을 따릅니다. 이 조건을 수락하는 경우에만 설치·사용·재배포하세요.
@@ -12,7 +12,7 @@ Windows 11 x64에서 [직접 빌드하는 MSI](https://github.com/maimomohali/ma
 
 ## Windows 계정별 기록 보호
 
-v0.5.1은 Microsoft Windows의 [데이터 보호 API(DPAPI)](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)를 호출해 현재 사용자의 명식 내용을 암호화합니다. 이 기능은 Windows에서 제공하며 설치 파일에 별도의 암호화 라이브러리를 추가하지 않습니다. 개인 기록과 인증키는 앱의 배포 대상에서 제외합니다. 이전 평문 기록 변환과 복구 제한은 [개인정보 처리방침](https://github.com/maimomohali/mansecalendar/blob/windows/setup-0.5.0/docs/PRIVACY.md)을 확인하세요.
+v0.5.1은 Microsoft Windows의 [데이터 보호 API(DPAPI)](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)를 호출해 현재 사용자의 명식 내용을 암호화합니다. 이 기능은 Windows에서 제공하며 설치 파일에 별도의 암호화 라이브러리를 추가하지 않습니다. 개인 기록과 인증키는 앱의 배포 대상에서 제외합니다. 이전 평문 기록 변환과 복구 제한은 [개인정보 처리방침](https://github.com/maimomohali/mansecalendar/blob/main/docs/PRIVACY.md)을 확인하세요.
 
 ## Windows 추가 조건
 
@@ -51,7 +51,7 @@ v0.5.1은 Microsoft Windows의 [데이터 보호 API(DPAPI)](https://learn.micro
 
 ## Windows 실행 파일과 설치 파일을 만드는 도구
 
-[빌드 목록](https://github.com/maimomohali/mansecalendar/blob/windows/setup-0.5.0/requirements-windows-build.txt)은 12개 wheel의 버전과 SHA-256을 고정합니다. 위의 실행용 3개와 아래의 도구 9개입니다. 설치된 앱에는 PyInstaller의 부트로더·로더와 실행 시 필요한 훅이 들어갑니다. 빌드 도구의 개발 환경과 wheel 파일은 배포하지 않습니다.
+[빌드 목록](https://github.com/maimomohali/mansecalendar/blob/main/requirements-windows-build.txt)은 12개 wheel의 버전과 SHA-256을 고정합니다. 위의 실행용 3개와 아래의 도구 9개입니다. 설치된 앱에는 PyInstaller의 부트로더·로더와 실행 시 필요한 훅이 들어갑니다. 빌드 도구의 개발 환경과 wheel 파일은 배포하지 않습니다.
 
 | 도구와 원저작자 | 이용 범위와 조건 |
 |---|---|
