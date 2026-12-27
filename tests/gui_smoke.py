@@ -154,6 +154,47 @@ def saved_flow(app, records):
     print("GUI key selection, stale inputs, opt-in storage, recall and delete passed")
 
 
+def linked_layout(app):
+    """Measure content even when the CI desktop is shorter than the four tables."""
+    panel = app.explorer
+    charts = (app.natal, app.luck, panel.year_chart, panel.month_chart)
+
+    def fits(widget):
+        assert widget.winfo_width() >= widget.winfo_reqwidth(), str(widget)
+        assert widget.winfo_height() >= widget.winfo_reqheight(), str(widget)
+
+    def points(widget):
+        return int(widget.tk.splitlist(widget.cget("font"))[1])
+
+    fits(panel.summary)
+    fits(panel.detail)
+    for chart in charts:
+        assert chart.bar.winfo_rooty() + chart.bar.winfo_height() == chart.winfo_rooty()
+        for widget in chart.bar.winfo_children():
+            fits(widget)
+        for heading in chart.headings.values():
+            fits(heading)
+        for (label, index), cell in chart.cells.items():
+            fits(cell)
+            assert cell.winfo_rooty() == chart.headings[label].winfo_rooty(), label
+            assert cell.winfo_rootx() == chart.cells["천간", index].winfo_rootx(), label
+            if label in ("천간", "지지"):
+                glyph, *extra = cell.winfo_children()
+                fits(glyph)
+                assert points(glyph) == (17 if chart is app.natal else 15)
+                if chart is app.natal:
+                    reading, = extra
+                    fits(reading)
+                    assert glyph.winfo_rooty() + glyph.winfo_height() <= reading.winfo_rooty()
+                    assert points(reading) == 9 and " · " in reading.cget("text")
+                else:
+                    assert not extra
+    height = panel.detail.winfo_rooty() + panel.detail.winfo_height() - app.natal.bar.winfo_rooty()
+    if app.root.tk.call("tk", "windowingsystem") == "win32":
+        assert 0 < height <= 900, height
+    return tuple(chart.winfo_height() for chart in charts)
+
+
 def linked_flow(app, item, records):
     """Reopen a synthetic record and drive real Tk cells across a solar year."""
     from datetime import timedelta
@@ -195,11 +236,21 @@ def linked_flow(app, item, records):
 
         for chart in (app.luck, panel.year_chart, panel.month_chart):
             visible(chart)
+        heights = linked_layout(app)
+        root.geometry("1200x900")
+        root.update()
+        app.chart_btn.invoke()
+        root.update()
+        top = app.view.winfo_rooty()
+        assert top <= app.natal.bar.winfo_rooty() <= top + 4
+        if app.view.winfo_height() >= 900 and root.tk.call("tk", "windowingsystem") == "win32":
+            assert panel.detail.winfo_rooty() + panel.detail.winfo_height() <= top + app.view.winfo_height()
         first_years = panel.annual
         click(app.luck, 11)
         assert panel.annual != first_years and panel.year_chart.selected == 0
         assert panel.month_chart.selected == panel.month_chart.enabled[0]
         assert "*" in panel.year_chart.rows[-1][1]
+        assert linked_layout(app) == heights
         first_months = panel.monthly
         click(panel.year_chart, 2)
         assert panel.monthly != first_months and len(panel.monthly) == 12
@@ -214,6 +265,23 @@ def linked_flow(app, item, records):
         visible(panel.month_chart)
         clock.assert_called_once()
 
+        assert linked_layout(app) == heights
+        # Check the selected column stays visible when the window narrows.
+        root.geometry("790x900")
+        root.update()
+        if root.tk.call("tk", "windowingsystem") == "win32":
+            assert app.luck.view.xview()[0] > 0 and app.luck.view.xview()[1] == 1
+            assert app.view.xview() == (0.0, 1.0)
+            app.chart_btn.invoke()
+            root.update()
+            linked_layout(app)
+            if app.view.winfo_height() >= 900:
+                assert panel.detail.winfo_rooty() + panel.detail.winfo_height() <= app.view.winfo_rooty() + 900
+            visible(app.luck)
+            visible(panel.month_chart)
+        app.luck.view.xview_moveto(0)
+        root.update()
+        assert app.luck.view.xview()[0] == 0
         clock.return_value = boundary
         panel.reset.invoke()
         root.update()
@@ -457,6 +525,8 @@ def main():
         root.update()
         natal, luck = app.natal, app.luck
         assert app.explorer is None and luck.on_select is None
+        assert len(luck.cells["천간", 0].winfo_children()) == 1
+        assert len(natal.cells["천간", 0].winfo_children()) == 2
         assert any("세운과 절운" in str(w.cget("text")) for w in app.charts.winfo_children()
                    if w.winfo_class() == "TLabel")
         assert natal.cells["지장간 중기", 1].cget("text") == "—"
@@ -499,7 +569,10 @@ def main():
         with patch.object(luck, "clipboard_clear"), patch.object(luck, "clipboard_append") as copy:
             copy_button = [w for w in app.charts.winfo_children()
                            for w in w.winfo_children() if w.winfo_class() == "TButton"][-1]
+            before = (luck.bar.winfo_height(), luck.winfo_rooty())
             copy_button.invoke()
+            root.update()
+            assert (luck.bar.winfo_height(), luck.winfo_rooty()) == before
             copy.assert_called_once()
             assert copy.call_args.args[0].splitlines()[0].endswith("\t118")
         print("GUI chart colors, alignment, horizontal scrolling and copy passed")
@@ -519,7 +592,11 @@ def main():
     finally:
         app.close()
     try:
-        restarted = App(tk.Tk(), records)
+        root = tk.Tk()
+        root.tk.call("tk", "scaling", 96 / 72)
+        root.maxsize(1920, 1080)
+        restarted = App(root, records)
+        root.geometry("1200x720+0+0")
         assert "1건" in restarted.count.get() and not restarted.key_path.get()
         restarted.list_btn.invoke()
         item, = restarted.tree.get_children()

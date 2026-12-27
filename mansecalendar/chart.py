@@ -19,10 +19,11 @@ COLORS = {
 
 
 class Chart(tk.Frame):
-    def __init__(self, parent, family, rows, on_select=None, disabled=()):
+    def __init__(self, parent, family, rows, on_select=None, disabled=(), *, natal=False):
         super().__init__(parent, bg=LINE, padx=1, pady=1)
         self.rows = rows
         self.family = family
+        self.natal = natal
         self.cells = {}
         self.on_select = on_select
         self.selected = None
@@ -30,11 +31,12 @@ class Chart(tk.Frame):
         self.enabled = [j for j in range(count) if j not in disabled]
         self.columns = []
         edge = max(3, self.winfo_pixels("2p")) if on_select else 0
+        vertical_edge = max(0, edge - 1)
         self.columnconfigure(1, weight=1)
         labels = tk.Frame(self, bg=LINE)
         labels.columnconfigure(0, minsize=self.winfo_pixels("70p"))
         self.headings = {}
-        labels.grid(row=0, column=0, sticky="ns", pady=edge)
+        labels.grid(row=0, column=0, sticky="ns", pady=vertical_edge)
         self.view = tk.Canvas(self, width=1, highlightthickness=0, bg=LINE)
         self.view.grid(row=0, column=1, sticky="ew")
         body = tk.Frame(self.view, bg=LINE)
@@ -49,13 +51,13 @@ class Chart(tk.Frame):
 
         if on_select:
             for j in range(count):
-                column = tk.Frame(body, bg=LINE, padx=edge, pady=edge)
+                column = tk.Frame(body, bg=LINE, padx=edge, pady=vertical_edge)
                 column.grid(row=0, column=j, sticky="nsew")
                 column.columnconfigure(0, weight=1)
                 self.columns.append(column)
         for i, (label, *values) in enumerate(rows):
             heading = tk.Label(labels, text=label, font=(family, 10, "bold"),
-                               padx=6, bg="#edf3f6", fg=INK)
+                               borderwidth=0, padx=5, pady=0, bg="#edf3f6", fg=INK)
             self.headings[label] = heading
             heading.grid(row=i, column=0, sticky="nsew", pady=(0, 1))
             for j, value in enumerate(values):
@@ -170,19 +172,18 @@ class Chart(tk.Frame):
             self.view.xview_moveto((self.selected + 0.5) / count - (last - first) / 2)
 
     def cell(self, parent, value, row):
-        compact = self.on_select is not None
         if isinstance(value, Symbol):
             bg, fg = COLORS[value.element]
-            frame = tk.Frame(parent, bg=bg, padx=2 if compact else 8, pady=0 if compact else 3)
-            tk.Label(frame, text=value.hanja, font=(self.family, 17 if compact else 22, "bold"),
-                     bg=bg, fg=fg, pady=0).pack()
-            tk.Label(frame, text=f"{value.reading} · {value.element}",
-                     font=(self.family, 9 if compact else 10), bg=bg, fg=fg, pady=0).pack()
+            frame = tk.Frame(parent, bg=bg, padx=3)
+            tk.Label(frame, text=value.hanja, font=(self.family, 17 if self.natal else 15, "bold"),
+                     bg=bg, fg=fg, bd=0, padx=0, pady=0).pack()
+            if self.natal:
+                tk.Label(frame, text=f"{value.reading} · {value.element}", font=(self.family, 9),
+                         bg=bg, fg=fg, bd=0, padx=0, pady=0).pack()
             return frame
-        size = 10 if compact and row else 11
-        return tk.Label(parent, text=value, font=(self.family, size, "normal" if row else "bold"),
+        return tk.Label(parent, text=value, font=(self.family, 10, "normal" if row else "bold"),
                         fg="white" if not row else INK, bg=HEADER if not row else "white",
-                        padx=3 if compact else 8, pady=0 if compact else 3)
+                        bd=0, padx=3, pady=0)
 
     def copy(self, button):
         self.clipboard_clear()
@@ -192,12 +193,14 @@ class Chart(tk.Frame):
         button.bind("<Destroy>", lambda _: button.after_cancel(timer), add="+")
 
 
-def chart_block(parent, family, title, rows, on_select=None, disabled=()):
+def chart_block(parent, family, title, rows, on_select=None, disabled=(), *, natal=False):
     bar = ttk.Frame(parent)
-    bar.pack(fill="x", pady=(6, 5))
-    ttk.Label(bar, text=title, foreground=INK, font=(family, 13, "bold")).pack(side="left")
-    chart = Chart(parent, family, rows, on_select, disabled)
+    bar.pack(fill="x", pady=(2, 0))
+    ttk.Label(bar, text=title, style="Chart.TLabel", foreground=INK,
+              font=(family, 11, "bold")).pack(side="left", anchor="s")
+    chart = Chart(parent, family, rows, on_select, disabled, natal=natal)
+    chart.bar = bar
     chart.pack(fill="x")
-    button = ttk.Button(bar, text="표 복사", command=lambda: chart.copy(button))
+    button = ttk.Button(bar, text="표 복사", style="Chart.TButton", width=8, command=lambda: chart.copy(button))
     button.pack(side="right")
     return chart

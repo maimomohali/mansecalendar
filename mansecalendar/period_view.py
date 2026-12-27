@@ -46,22 +46,22 @@ class PeriodExplorer(ttk.Frame):
             # Failure in the optional comparison must not hide a saved chart.
             pass
         controls = ttk.Frame(self)
-        controls.pack(fill="x", pady=(4, 0))
-        self.reset = ttk.Button(controls, text="현재로 돌아가기", command=self.current)
+        controls.pack(fill="x", pady=(2, 0))
+        self.reset = ttk.Button(controls, text="현재로 돌아가기", style="Chart.TButton", command=self.current)
         self.reset.pack(side="right")
-        self.summary = ttk.Label(controls, font=(family, 11, "bold"), foreground=SELECTED,
+        self.summary = ttk.Label(controls, font=(family, 10, "bold"), foreground=SELECTED,
                                  wraplength=wrap - self.reset.winfo_reqwidth() - 12)
         self.summary.pack(side="left")
         self.luck = chart_block(self, family, luck_title(result["daewoon"]), saved_rows,
                                 self.choose_decade if self.decades else None)
-        self.hint = ttk.Label(self, font=(family, 10), foreground="#455f73", wraplength=wrap)
-        self.hint.pack(anchor="w", pady=(4, 0))
+        self.hint = ttk.Label(self, style="Chart.TLabel", foreground="#455f73", wraplength=wrap)
+        self.hint.pack(anchor="w", pady=(2, 0))
         self.year_box = ttk.Frame(self)
         self.year_box.pack(fill="x")
         self.month_box = ttk.Frame(self)
         self.month_box.pack(fill="x")
-        self.detail = ttk.Label(self, font=(family, 10), foreground="#164a73", wraplength=wrap)
-        self.detail.pack(anchor="w", pady=5)
+        self.detail = ttk.Label(self, style="Chart.TLabel", foreground="#164a73", wraplength=wrap)
+        self.detail.pack(anchor="w", pady=(2, 0))
         if self.decades:
             self.current()
         else:
@@ -109,8 +109,8 @@ class PeriodExplorer(ttk.Frame):
     def choose_decade(self, index):
         self.luck.highlight(index)
         decade = self.decades[index]
-        self.hint.configure(text=f"한국 시각 {local(self.now, '%Y.%m.%d %H:%M')} 기준   ·   클릭 또는 ← → 선택\n"
-                            "대운 날짜는 근사치입니다. *는 일부만 겹치는 기간이며 소한은 이듬해 1월입니다.")
+        self.hint.configure(text=f"한국 시각 {local(self.now, '%Y.%m.%d %H:%M')} 기준 · 클릭 또는 ← → 선택 · "
+                                 "대운 날짜 근사 · * 일부 겹침 · 소한은 이듬해 1월")
         try:
             self.annual = years(decade)
             table = rows(self.day, self.annual, "연도", "입춘일", captions(self.annual, decade))
@@ -152,8 +152,8 @@ class PeriodExplorer(ttk.Frame):
         start = max(month.start, decade.start)
         end = min(month.end, decade.end)
         mode = "현재" if start <= self.now < end else "선택"
-        self.summary.configure(text=f"{mode}   {decade.label}세 {decade.pillar['hanja']} 대운   ›   "
-                                    f"{year.label}년 {year.pillar['hanja']}   ›   {month.label} {month.pillar['hanja']}")
+        self.summary.configure(text=f"{mode}   {decade.label}세 {decade.pillar['hanja']} 대운  ›  "
+                                    f"{year.label}년 {year.pillar['hanja']}  ›  {month.label} {month.pillar['hanja']}")
         fmt = "%Y.%m.%d %H:%M:%S"
         detail = f"{month.label} 절운   {local(month.start, fmt)} ~ {local(month.end, fmt)} 직전  ·  한국 시각(초 미만 생략)"
         if start != month.start or end != month.end:
