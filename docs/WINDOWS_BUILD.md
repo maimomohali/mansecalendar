@@ -8,6 +8,8 @@ v0.5.1 소스에서 홈 화면 문구를 바꾸고, 변경한 앱을 설치할 �
 
 처음에는 [빌드 관리자 사용법](../README.md#windows-설치-및-실행)을 따라 해 보세요. 압축을 푼 폴더에서 [`Build_Manager.bat`](../Build_Manager.bat)을 더블클릭하고 **한 번에 MSI 만들기**를 누르면 됩니다. 설치 대상은 Windows 11 x64입니다. **결과 폴더 열기**로 `dist` 폴더를 확인하세요.
 
+빌드 관리자와 시작 안내는 Windows 사용자 표시 언어가 한국어일 때 한국어로, 나머지 경우에는 영어로 표시됩니다. 영어 화면에서는 **Build MSI in one step → Open output folder**를 사용하세요. [영어판 화면과 사용법](../README.en.md#build-manager)도 볼 수 있습니다. 언어와 관계없이 빌드하는 앱과 테스트 중 열리는 만세력 창은 한국어입니다.
+
 빌드 관리자는 호환되는 Python을 찾지 못하면 사용자의 동의를 받아 [공식 CPython ZIP](https://www.python.org/ftp/python/3.13.17/python-3.13.17-amd64.zip)을 내려받습니다. 기존 Windows CI와 같은 SHA-256을 확인한 뒤 이 프로젝트의 `.venv-runtime`에만 풉니다. 다른 라이브러리는 `.venv-build`에 설치합니다. 실행 파일을 만들 때 PyInstaller가 Python과 필요한 자료를 모으고, MSI를 만들 때 python-msilib가 그 결과에 설치 및 바로가기 정보를 더합니다.
 
 | 멈춘 단계 | 해결 방법 |
