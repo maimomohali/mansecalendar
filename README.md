@@ -6,6 +6,8 @@
 
 **Windows 11 x64 · 무료 · 앱 v0.5.1**
 
+이전 버전과 달라진 기능, 업데이트 전 주의사항과 관련 커밋은 [버전별 변경 이력](Versionhistory.md)에서 확인하세요.
+
 | 하고 싶은 일 | 시작하기 |
 |---|---|
 | 만세력을 설치하고 싶어요 | 한국에서 출시 후 [Microsoft Store](https://apps.microsoft.com/detail/9PBRNSV54F3S)에서 **설치**를 누르세요. |
