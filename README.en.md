@@ -4,6 +4,8 @@
 
 **Windows 11 x64 · v0.5.1 · Free**
 
+See the [version history](Versionhistory.md) for major changes, upgrade notes and links to the commits behind each version.
+
 Momo’s calendar calculates the Four Pillars (사주팔자) and ten-year cycles (대운) for births in Korea. Open a saved chart to explore its annual and solar-term periods. The app uses a fixed day boundary of **23:00 apparent solar time**. Other traditions may give different results. It provides calculations and tables only, with no readings, consultations, bookings, payments or email services.
 
 **Build Manager supports English and Korean.** The calendar app and CLI messages are in Korean. This guide pairs Korean app labels with English instructions. The detailed project guides linked below are in Korean.
