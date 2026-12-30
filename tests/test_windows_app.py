@@ -13,6 +13,7 @@ from scripts import windows_gui
 
 
 class WindowsApp(unittest.TestCase):
+    @unittest.skipIf(sys.platform == "darwin", "Windows source path")
     def test_source_storage_is_still_under_the_project(self):
         with TemporaryDirectory() as tmp, patch.object(sys, "frozen", False, create=True):
             folder = Path(tmp).resolve() / "합성 소스"
@@ -113,6 +114,7 @@ class WindowsApp(unittest.TestCase):
                 self.assertFalse((folder / "version2").exists())
             self.assertEqual(api.CoTaskMemFree.call_count, 2)
 
+    @unittest.skipIf(sys.platform == "darwin", "Windows package path")
     def test_package_errors_block_storage_without_fallback_or_path_leak(self):
         with TemporaryDirectory() as tmp, patch.object(sys, "frozen", True, create=True), \
              patch.object(ctypes, "WinDLL", create=True) as dll, \

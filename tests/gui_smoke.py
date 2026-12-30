@@ -1,4 +1,5 @@
-"""Run on Windows desktop or a runner with GUI display; no network or key."""
+"""Exercise Tk with synthetic inputs, temporary records and no external API."""
+import sys
 import time
 from pathlib import Path
 from datetime import datetime
@@ -9,6 +10,7 @@ from mansecalendar.gui import App, DuplicateDialog, FirstSaveDialog
 from mansecalendar.chart import COLORS
 from mansecalendar.__main__ import main as launch
 from mansecalendar.verification import EXPIRED_REASON
+from tests.mac_keychain import temporary_keychain
 from unittest.mock import patch
 
 def wait_for(root, predicate, timeout=10):
@@ -36,6 +38,11 @@ def answer_first_save(app, action):
             assert app.save_btn.instate(["disabled"])
             assert dialog.initial_focus is dialog.cancel_btn
             assert str(app.records.path.parent) not in dialog.notice.cget("text")
+            if sys.platform == "darwin":
+                notice = dialog.notice.cget("text")
+                assert "~/Library/Application Support/MomoManseCalendar/local_data" in notice
+                assert all(word in notice for word in ("키체인", "삭제", "백업", "복구"))
+                assert "Windows 계정" not in notice and "MSI" not in notice
             assert dialog.winfo_reqwidth() <= dialog.winfo_screenwidth()
             assert dialog.winfo_reqheight() <= dialog.winfo_screenheight()
             for button in (dialog.help_btn, dialog.cancel_btn, dialog.save_btn):
@@ -122,7 +129,11 @@ def saved_flow(app, records):
     path.write_text("dummy-session", encoding="utf-8")
     with patch("mansecalendar.gui.filedialog.askopenfilename", return_value=str(path)):
         app.pick_btn.invoke()
-        assert app.key_label.get() == str(path)
+        assert app.key_path.get() == str(path)
+        if sys.platform == "darwin":
+            assert "선택됨" in app.key_label.get() and str(path) not in app.key_label.get()
+        else:
+            assert app.key_label.get() == str(path)
     app.restore_btn.invoke()
     assert not app.custom.get() and "Documents" in app.key_label.get()
     app.custom_btn.invoke()
@@ -154,7 +165,7 @@ def saved_flow(app, records):
         wait_for(root, lambda: not app.busy)
         assert "불일치" in app.summary.get()
         original = app.corrected.get()
-        with patch("mansecalendar.windows_protection.protect", side_effect=OSError), \
+        with patch("mansecalendar.records.protection.protect", side_effect=OSError), \
                 patch("mansecalendar.gui.messagebox.showerror") as error:
             answer_first_save(app, "save")
             error.assert_called_once()
@@ -521,6 +532,11 @@ def search_flow(app, records):
 
 
 def main():
+    with temporary_keychain():
+        exercise_gui()
+
+
+def exercise_gui():
     # Use the same --gui path as run_gui.bat. Pump Tk events in wait_for.
     tmp = TemporaryDirectory()
     records = Records(Path(tmp.name)/"local_data"/"test.sqlite3")
@@ -532,6 +548,15 @@ def main():
     root.update()
     try:
         assert app.page == 0 and "0건" in app.count.get() and not records.path.exists()
+        if sys.platform == "darwin":
+            assert root.tk.call("tk", "windowingsystem") == "aqua"
+            assert "키체인" in app.storage_note.get() and "Windows" not in app.storage_note.get()
+            assert "~/Documents/" in app.key_label.get() and not app.check.get()
+            assert app.family and root.tk.call("info", "commands", "::tk::mac::Quit")
+            for event in ("<Command-s>", "<Command-f>", "<Command-w>", "<Shift-MouseWheel>"):
+                assert root.bind(event)
+            if tk.TkVersion >= 9:
+                assert root.bind("<TouchpadScroll>")
         app.new_btn.invoke()
         # Page 1: input validation, 24-hour shorthand, Next/Back.
         assert app.page==1 and app.p1.winfo_manager()=="pack"
@@ -729,6 +754,6 @@ def main():
         tmp.cleanup()
 
 if __name__=="__main__":
-    import subprocess, sys
+    import subprocess
     subprocess.run([sys.executable, "-m", "tests.privacy_audit"], check=True, timeout=90)
     main()

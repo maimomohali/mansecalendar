@@ -5,6 +5,7 @@ from io import BytesIO
 import json
 from pathlib import Path
 import sqlite3
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -13,7 +14,7 @@ from uuid import uuid4
 from urllib.response import addinfourl
 
 from mansecalendar.classification import tables
-from mansecalendar.windows_protection import unprotect
+from mansecalendar.records import protection
 from mansecalendar.engine import calculate, from_input
 from mansecalendar.places import resolve
 from mansecalendar.records import Records, snapshot
@@ -41,6 +42,9 @@ def response(req, redirect=False):
 
 class Privacy(unittest.TestCase):
     def setUp(self):
+        if sys.platform == "darwin":
+            from tests.mac_keychain import temporary_keychain
+            self.enterContext(temporary_keychain())
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)
@@ -88,7 +92,7 @@ class Privacy(unittest.TestCase):
             rows = db.execute("SELECT id,payload FROM records").fetchall()
         self.assertEqual(len(rows), 2)
         for key, payload in rows:
-            raw = unprotect(payload, key)
+            raw = protection.unprotect(payload, key)
             data = json.loads(raw)
             self.assertEqual(data["result"]["kasi_verification"], {"status": "matched"})
             for marker in (*markers, KEY_NAME, "session-private.fixture",

@@ -1,0 +1,52 @@
+name: macOS
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Mac ${{ matrix.image }} / ${{ matrix.cpu }}
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {image: xcode-27, cpu: arm64, major: '27'}
+          - {image: macos-26, cpu: arm64, major: '26'}
+          - {image: macos-26-intel, cpu: x86_64, major: '26'}
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Record actual macOS version, build and CPU
+        run: |
+          sw_vers
+          uname -m
+          echo "macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion)), $(uname -m)" >> "$GITHUB_STEP_SUMMARY"
+          test "$(uname -m)" = "${{ matrix.cpu }}"
+          test "$(sw_vers -productVersion | cut -d. -f1)" = "${{ matrix.major }}"
+      - name: Install verified universal2 Python on the disposable runner
+        run: bash packaging/macos/ci-python.sh
+      - name: Prepare locked build environment
+        id: prepare
+        run: |
+          bash packaging/macos/build.command --prepare
+          echo "$GITHUB_WORKSPACE/.venv-macos/bin" >> "$GITHUB_PATH"
+      - name: Check the interpreter, native frameworks and TLS trust store
+        run: |
+          python -I -c 'import sys, ssl, pyexpat, tkinter, platform; print(sys.version, platform.machine(), ssl.OPENSSL_VERSION, pyexpat.EXPAT_VERSION); assert ssl.create_default_context(cafile="/etc/ssl/cert.pem").get_ca_certs(); t = tkinter.Tk(); print("Tk", t.tk.call("package","provide","Tk")); t.destroy()'
+      - name: Run shared calculations, CLI, privacy and isolated Keychain tests
+        timeout-minutes: 5
+        run: |
+          python -m unittest discover -s tests -v
+          python -m mansecalendar --calendar lunar --date 20230201 --leap --time 1440 --sex female --longitude 127 --verify off |
+            python -c 'import json, sys; x = json.load(sys.stdin); assert x["kasi_verification"]["status"] == "not_requested" and len(x["daewoon"]["periods"]) == 12'
+      - name: Exercise Tk, offline audit and encrypted records
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        timeout-minutes: 5
+        run: python -m tests.gui_smoke

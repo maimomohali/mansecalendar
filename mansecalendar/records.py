@@ -12,8 +12,14 @@ import sys
 from tempfile import TemporaryDirectory
 from uuid import UUID, uuid4
 
-from . import __version__, windows_protection
+from . import __version__
 from .classification import Symbol
+
+MACOS = sys.platform == "darwin"
+if MACOS:
+    from .macos import paths, protection
+else:
+    from . import windows_protection as protection
 
 STATUS = {"matched": "날짜·일진 일치", "not_requested": "미검증 (비교 안 함)",
           "mismatch": "불일치", "expired": "미검증 (인증키 만료)",
@@ -164,7 +170,9 @@ class Records:
             self._path = Path(path).absolute()
             return
         try:
-            if self.frozen:
+            if MACOS:
+                folder = paths.app_support()
+            elif self.frozen:
                 folder = _package_local_state()
                 self.msix = folder is not None
                 if folder is None:
@@ -172,7 +180,7 @@ class Records:
             else:
                 folder = Path(__file__).resolve().parent.parent
             self._path = folder / "local_data" / "saju_records.sqlite3"
-        except (AttributeError, OSError, ValueError, ctypes.ArgumentError):
+        except (AttributeError, OSError, RuntimeError, ValueError, ctypes.ArgumentError):
             # Keep anonymous calculation available without trying another database.
             self.msix = None
             self._path = None
@@ -181,6 +189,11 @@ class Records:
     def path(self):
         if self._path is None:
             raise RecordError("저장 위치를 확인할 수 없습니다. 앱을 다시 시작해 주세요.")
+        if MACOS:
+            try:
+                paths.check_store(self._path)
+            except OSError:
+                raise RecordError("Mac의 저장 경로를 확인하세요.") from None
         return self._path
 
     def _exists(self):
@@ -227,10 +240,12 @@ class Records:
                         require(db.execute("PRAGMA secure_delete=ON").fetchone() == (1,))
                     if new:
                         db.execute(SCHEMA)
-                        db.execute("PRAGMA user_version=2")
-                    # Check again inside the transaction. Never open v1 for writes or in MSIX.
+                        db.execute("PRAGMA user_version=3" if MACOS else "PRAGMA user_version=2")
+                    # A Mac store cannot accept Windows snapshots, even when the table is empty.
+                    current = (3,) if MACOS else (2,)
+                    allow_legacy = not MACOS and mode == "ro" and self.msix is False
                     version = db.execute("PRAGMA user_version").fetchone()
-                    if ((version != (2,) and not (version == (1,) and mode == "ro" and self.msix is False)) or
+                    if ((version != current and not (version == (1,) and allow_legacy)) or
                             db.execute("SELECT sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").fetchall()
                             != [(SCHEMA,)]):
                         raise RecordError("지원하지 않는 저장 DB 형식입니다. 백업과 앱 버전을 확인하세요.")
@@ -263,9 +278,10 @@ class Records:
         require(sha256((key + raw).encode()).hexdigest() == digest)
         if not legacy:
             try:
-                raw = windows_protection.unprotect(raw, key)
+                raw = protection.unprotect(raw, key)
             except Exception:
-                raise RecordError("명식을 복호화할 수 없습니다. Windows 계정과 기록 상태를 확인하세요.") from None
+                account = "Mac 로그인 계정·키체인" if MACOS else "Windows 계정"
+                raise RecordError(f"명식을 복호화할 수 없습니다. {account}과 기록 상태를 확인하세요.") from None
         return decode(raw)
 
     def get(self, key):
@@ -275,11 +291,14 @@ class Records:
                 raise RecordError("기록이 없습니다. 목록을 새로 열어 주세요.")
             return self.checked(key, *row, legacy=self._legacy(db))
 
-    @staticmethod
-    def _protected_row(key, raw):
+    def _protected_row(self, key, raw):
         try:
-            payload = windows_protection.protect(raw, key)
-            if not payload or windows_protection.unprotect(payload, key) != raw:
+            if MACOS:
+                # Never create a replacement key for an existing database.
+                payload = protection.protect(raw, key, create=not self._exists())
+            else:
+                payload = protection.protect(raw, key)
+            if not payload or protection.unprotect(payload, key) != raw:
                 raise ValueError("Protection verification failed")
         except Exception:
             raise RecordError("명식을 암호화할 수 없어 저장하지 않았습니다.") from None
@@ -313,7 +332,7 @@ class Records:
 
     def migrate_legacy(self):
         """Only the GUI's explicit confirmation may start this operation."""
-        if self.msix is not False or not self.is_legacy():
+        if MACOS or self.msix is not False or not self.is_legacy():
             raise RecordError("암호화할 기존 평문 기록을 확인할 수 없습니다.")
         try:
             stamp = self._source_stamp()

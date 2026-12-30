@@ -21,7 +21,7 @@ def main(argv=None):
     p.add_argument("--day-boundary",choices=["23"],default="23",help=argparse.SUPPRESS)
     p.add_argument("--fold",type=int,choices=[0,1])
     p.add_argument("--count",type=int,default=12)
-    p.add_argument("--verify",choices=["auto","off","required"],default="auto")
+    p.add_argument("--verify",choices=["auto","off","required"],default="off" if sys.platform=="darwin" else "auto")
     args=p.parse_args(argv)
     if hasattr(sys.stdout,"reconfigure"): sys.stdout.reconfigure(encoding="utf-8")
     if args.gui or (argv is None and len(sys.argv)==1):

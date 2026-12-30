@@ -26,7 +26,10 @@ class IdleGuard:
         self._map = root.register(self._attach)
         # The script passes no event data. The first bindtag sees even Escape
         # and navigation keys consumed by a widget's own class binding.
-        for event in self.EVENTS:
+        self._events = self.EVENTS
+        if tk.TkVersion >= 9 and root.tk.call("tk", "windowingsystem") == "aqua":
+            self._events += ("<TouchpadScroll>",)
+        for event in self._events:
             root.tk.call("bind", self._tag, event, f"if {{[{self._input}]}} {{break}}")
             # A dismissed button no longer exists when its class binding runs.
             root.tk.call("bind", self._notice_tag, event, f"{self._input}\nbreak")
@@ -158,7 +161,7 @@ class IdleGuard:
         keep = [line for line in script.split("\n") if line != f"{self._map} %W"]
         tkapp.call("bind", "all", "<Map>", "\n".join(keep))
         self._walk(str(self.root))
-        for event in self.EVENTS:
+        for event in self._events:
             tkapp.call("bind", self._tag, event, "")
             tkapp.call("bind", self._notice_tag, event, "")
         self.root.deletecommand(self._input)

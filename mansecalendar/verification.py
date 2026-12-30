@@ -8,6 +8,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode, unquote
 from xml.etree import ElementTree as ET
 import os
+import sys
 from .engine import lunar_info,day_ganzhi,K_STEMS,K_BRANCHES,STEMS,BRANCHES
 
 URL="https://apis.data.go.kr/B090041/openapi/service/LrsrCldInfoService/getLunCalInfo"
@@ -20,6 +21,9 @@ class KeyExpiredError(ValueError):
 
 
 def documents():
+    if sys.platform == "darwin":
+        from .macos import paths
+        return paths.documents()
     if os.name=="nt":
         # FOLDERID_Documents (redirected/OneDrive locations included).
         from uuid import UUID
@@ -50,6 +54,12 @@ class _NoRedirect(HTTPRedirectHandler):
 
 
 def urlopen(request, timeout):
+    if sys.platform == "darwin":
+        # A frozen python.org interpreter may not have its own CA bundle.
+        import ssl
+        from urllib.request import HTTPSHandler
+        context = ssl.create_default_context(cafile="/etc/ssl/cert.pem")
+        return build_opener(_NoRedirect(), HTTPSHandler(context=context)).open(request, timeout=timeout)
     return build_opener(_NoRedirect()).open(request, timeout=timeout)
 
 

@@ -28,3 +28,10 @@ local_data/
 venv/
 env/
 .venv*/
+*.app/
+*.dmg
+.DS_Store
+*.keychain*
+*.p12
+*.pfx
+*.pkg

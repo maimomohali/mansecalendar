@@ -1,0 +1,2 @@
+packaging/macos/*.command text eol=lf
+packaging/macos/*.sh text eol=lf
