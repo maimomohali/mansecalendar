@@ -121,8 +121,15 @@ def parse(data,d):
     day_match=(bool(chars) or bool(hangul)) and (not chars or "".join(chars)==expected_cn) and (not hangul or "".join(hangul)==expected_ko)
     return {"date":d.isoformat(),"lunar_match":lunar==lunar_info(d),"day_ganzhi_match":bool(day_match)}
 
-def verify(result, mode="auto", *, key_path=None):
-    if mode=="off": return {"status":"not_requested"}
+def default_mode():
+    return "off" if sys.platform == "darwin" else "auto"
+
+
+def verify(result, mode=None, *, key_path=None):
+    if mode is None:
+        mode = default_mode()
+    if mode not in ("auto", "required"):
+        return {"status":"not_requested"}
     try: key=api_key() if key_path is None else api_key(key_path)
     except Exception: return {"status":"error","reason":"인증키 파일을 확인하세요."}
     if key is None:

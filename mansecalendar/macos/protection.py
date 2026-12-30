@@ -60,13 +60,33 @@ def protect(text, record_id, *, create=True):
     return b64encode(body + _tag(key[32:], record_id, body)).decode("ascii")
 
 
+def batch_reader():
+    """One lazy Keychain request per scan, even with one-time access grants."""
+    secret = None
+
+    def read_key():
+        nonlocal secret
+        if secret is None:
+            secret = _key(create=False)
+        return secret
+
+    def read(payload, record_id):
+        return _unprotect(payload, record_id, read_key)
+
+    return read
+
+
 def unprotect(payload, record_id):
+    return _unprotect(payload, record_id, lambda: _key(create=False))
+
+
+def _unprotect(payload, record_id, read_key):
     blob = b64decode(payload, validate=True)
     start = len(_MAGIC) + _BLOCK
     if (b64encode(blob).decode("ascii") != payload or not blob.startswith(_MAGIC)
             or len(blob) < start + _BLOCK + _TAG or (len(blob) - start - _TAG) % _BLOCK):
         raise ValueError("Invalid protected record")
-    key = _key(create=False)
+    key = read_key()
     body, tag = blob[:-_TAG], blob[-_TAG:]
     if not hmac.compare_digest(_tag(key[32:], record_id, body), tag):
         raise ValueError("Record authentication failed")

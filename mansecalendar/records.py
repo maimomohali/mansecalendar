@@ -251,19 +251,24 @@ class Records:
                         raise RecordError("지원하지 않는 저장 DB 형식입니다. 백업과 앱 버전을 확인하세요.")
                     if not new and mode != "ro":
                         # Refuse to modify a mixed, damaged or inaccessible store.
-                        for row in db.execute("SELECT id,payload,digest FROM records"):
-                            self.checked(*row)
+                        self._validate_rows(db)
                     yield db
         except (OSError, sqlite3.Error):
             raise RecordError("저장 DB를 열거나 처리할 수 없습니다. 권한·잠금·손상 여부를 확인하세요.") from None
+
+    def _validate_rows(self, db):
+        reader = protection.batch_reader() if MACOS else None
+        for row in db.execute("SELECT id,payload,digest FROM records"):
+            self.checked(*row, reader=reader)
 
     def _read_all(self):
         if not self._exists():
             return
         with self.connect("ro") as db:
             legacy = self._legacy(db)
+            reader = protection.batch_reader() if MACOS else None
             for key, raw, digest in db.execute("SELECT id,payload,digest FROM records ORDER BY rowid DESC"):
-                yield key, self.checked(key, raw, digest, legacy=legacy)
+                yield key, self.checked(key, raw, digest, legacy=legacy, reader=reader)
 
     def summaries(self):
         return [(key, data["input"], data["saved"]) for key, data in self._read_all()]
@@ -273,12 +278,12 @@ class Records:
         return [(data["input"]["name"], data["saved"]) for _, data in self._read_all()
                 if same_chart_key(data) == target]
 
-    def checked(self, key, raw, digest, *, legacy=False):
+    def checked(self, key, raw, digest, *, legacy=False, reader=None):
         require(isinstance(key, str) and re.fullmatch("[0-9a-f]{32}", key) and isinstance(raw, str))
         require(sha256((key + raw).encode()).hexdigest() == digest)
         if not legacy:
             try:
-                raw = protection.unprotect(raw, key)
+                raw = (reader or protection.unprotect)(raw, key)
             except Exception:
                 account = "Mac 로그인 계정·키체인" if MACOS else "Windows 계정"
                 raise RecordError(f"명식을 복호화할 수 없습니다. {account}과 기록 상태를 확인하세요.") from None
@@ -291,11 +296,11 @@ class Records:
                 raise RecordError("기록이 없습니다. 목록을 새로 열어 주세요.")
             return self.checked(key, *row, legacy=self._legacy(db))
 
-    def _protected_row(self, key, raw):
+    def _protected_row(self, key, raw, *, allow_create=False):
         try:
             if MACOS:
                 # Never create a replacement key for an existing database.
-                payload = protection.protect(raw, key, create=not self._exists())
+                payload = protection.protect(raw, key, create=allow_create and not self._exists())
             else:
                 payload = protection.protect(raw, key)
             if not payload or protection.unprotect(payload, key) != raw:
@@ -309,7 +314,7 @@ class Records:
         raw = json.dumps(dict(data, saved=datetime.now().astimezone().isoformat(timespec="seconds")),
                          ensure_ascii=False, allow_nan=False)
         decode(raw)
-        row = self._protected_row(key, raw)
+        row = self._protected_row(key, raw, allow_create=allow_create)
         # Don't silently create a new store if an existing one disappeared
         # while a duplicate confirmation was open.
         with self.connect("rwc" if allow_create else "rw") as db:

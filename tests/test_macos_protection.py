@@ -80,6 +80,13 @@ class MacStorage(unittest.TestCase):
             self.store.save(self.sample)
         self.assertFalse(self.store.path.parent.exists())
 
+    def test_no_new_key_after_loss_during_confirmation(self):
+        with self.assertRaises(self.records.RecordError):
+            self.store.save(self.sample, allow_create=False)
+        with self.assertRaises(OSError):
+            protection._key(create=False)
+        self.assertFalse(self.store.path.parent.exists())
+
     def test_concurrent_creators_use_the_same_persisted_key(self):
         ready = Barrier(2)
 
@@ -123,6 +130,16 @@ with reopen_keychain(Path(sys.argv[1])):
         fresh.delete(another)
         fresh.delete(row)
         self.assertEqual(self.store.summaries(), [])
+
+    def test_keychain_access_is_scoped_to_one_scan(self):
+        self.store.save(self.sample)
+        self.store.save(self.sample)
+        with patch.object(protection, "_key", wraps=protection._key) as key:
+            self.assertEqual(len(self.store.summaries()), 2)
+            key.assert_called_once_with(create=False)
+            key.reset_mock()
+            self.assertEqual(len(self.store.duplicates(self.sample)), 2)
+            key.assert_called_once_with(create=False)
 
     def test_missing_or_wrong_key_never_overwrites(self):
         row = self.store.save(self.sample)

@@ -49,4 +49,11 @@ jobs:
       - name: Exercise Tk, offline audit and encrypted records
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         timeout-minutes: 5
-        run: python -m tests.gui_smoke
+        run: python -u -m tests.gui_smoke
+      - name: Build DMG and verify the copied app via LaunchServices
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        timeout-minutes: 7
+        run: |
+          bash packaging/macos/build.command
+          shasum -a 256 dist/MomoManseCalendar-*-macOS-*.dmg >> "$GITHUB_STEP_SUMMARY"
+          # Test images stay on this disposable runner. Publish source only.

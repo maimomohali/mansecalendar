@@ -80,6 +80,14 @@ class MacIntegration(unittest.TestCase):
         self.assertTrue(self.backend.protect.call_args.kwargs["create"])
         self.assertFalse(self.home.exists())
 
+    def test_direct_calls_also_require_opt_in_on_mac(self):
+        with patch.object(sys, "platform", "darwin"), patch.object(verification, "api_key") as key, \
+                patch.object(verification, "urlopen") as net:
+            self.assertEqual(verification.verify({}), {"status": "not_requested"})
+            self.assertEqual(verification.verify({}, "unknown"), {"status": "not_requested"})
+            key.assert_not_called()
+            net.assert_not_called()
+
     def test_cli_requires_opt_in_on_mac(self):
         args = ["--date", "20240101", "--time", "2340", "--sex", "male", "--longitude", "127"]
         for platform, flags, expected in (("darwin", [], "not_requested"),
