@@ -10,7 +10,7 @@ set "TCLLIBPATH="
 set "smoke="
 if /i "%~1"=="--smoke" set "smoke=--smoke"
 set "ps=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
-set "probe=import sys,sysconfig; sys.exit(1) if sys.implementation.name!='cpython' or sys.version_info[:3]!=(3,14,11) or sysconfig.get_platform()!='win-amd64' else None; import tkinter,venv,ensurepip,sqlite3,ssl,pyexpat; sys.exit(1) if ssl.OPENSSL_VERSION_INFO[:3]!=(3,5,10) or pyexpat.EXPAT_VERSION!='expat_2.11.0' or tkinter.TclVersion!=9.0 or tkinter.TkVersion!=9.0 else None; tkinter.Tk().destroy()"
+set "probe=import sys,sysconfig; sys.exit(1) if sys.implementation.name!='cpython' or sys.version_info[:3]!=(3,14,11) or sysconfig.get_platform()!='win-amd64' else None; import tkinter,venv,ensurepip,sqlite3,ssl,pyexpat; sys.exit(1) if ssl.OPENSSL_VERSION.split()[1]!='3.5.10' or pyexpat.EXPAT_VERSION!='expat_2.11.0' or tkinter.TclVersion!=9.0 or tkinter.TkVersion!=9.0 else None; tkinter.Tk().destroy()"
 set "checksum=3cc72b5a42e613a1927f9fcf8c595760164fb488ec86db37bda4d6c6f0e75d6e"
 rem Use the Windows display language, independently of the regional date/number format.
 set "messages=$lang='en'; try { if ([Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName -eq 'ko') { $lang='ko' } } catch { $lang='en' }; $msg=(Get-Content -LiteralPath scripts\build_messages.json -Raw -Encoding UTF8 | ConvertFrom-Json).$lang;"

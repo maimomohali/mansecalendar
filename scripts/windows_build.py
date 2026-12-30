@@ -39,7 +39,7 @@ def check_environment():
         raise SystemExit("Use Windows x64 with CPython 3.14.11.")
     # The exact patch-level libraries are verified independently of the interpreter label.
     import tkinter
-    if (ssl.OPENSSL_VERSION_INFO[:3] != (3, 5, 10) or pyexpat.EXPAT_VERSION != "expat_2.11.0"
+    if (ssl.OPENSSL_VERSION.split()[1] != "3.5.10" or pyexpat.EXPAT_VERSION != "expat_2.11.0"
             or tkinter.TclVersion != 9.0 or tkinter.TkVersion != 9.0):
         raise SystemExit("Unexpected bundled TLS, XML or Tcl/Tk runtime.")
     lock = (ROOT / "requirements-windows-build.txt").read_text(encoding="ascii")
