@@ -6,7 +6,17 @@
 
 See the [version history](Versionhistory.md) for major changes, upgrade notes and links to the commits behind each version.
 
-Momo’s calendar calculates the Four Pillars (사주팔자) and ten-year cycles (대운) for births in Korea. Open a saved chart to explore its annual and solar-term periods. The app uses a fixed day boundary of **23:00 apparent solar time**. Other traditions may give different results. It provides calculations and tables only, with no readings, consultations, bookings, payments or email services.
+Momo’s calendar calculates the Four Pillars (사주팔자) and ten-year cycles (대운) for births in Korea. Open a saved chart to explore its annual and solar-term periods. **The day pillar changes at 23:00 apparent solar time, and the hour pillar is also determined from the corrected time.** It provides calculations and tables only, with no readings, consultations, bookings, payments or email services.
+
+**Example: a birth in Seoul on January 1, 2026.** The app uses 127°E as Seoul’s administrative representative longitude, 8° west of the Korean Standard Time (KST) meridian of 135°E. This subtracts 32 minutes from clock time. Including that evening’s equation of time (about −3 minutes 37 seconds), apparent solar time is about 35 minutes 37 seconds behind KST. The **Hai (亥) to Zi (子) hour boundary is 23:00 apparent solar time, or approximately 23:35:37 KST**.
+
+| Birth time on the clock (KST) | Apparent solar time (approx.) | Hour pillar | Day pillar |
+|---|---|---|---|
+| 2026-01-01 23:00 | 22:24:24 | 丁亥 (정해) · Hai hour | 乙亥 (을해) · Jan 1 |
+| 2026-01-01 23:35 | 22:59:23 | 丁亥 (정해) · Hai hour | 乙亥 (을해) · Jan 1 |
+| 2026-01-01 23:36 | 23:00:23 | 戊子 (무자) · Zi hour | 丙子 (병자) · Jan 2 |
+
+Enter **the actual local clock time at birth** without applying your own correction. The boundary varies with the date and birth longitude; this example is not a fixed cutoff for Seoul. Other traditions may give different results.
 
 **Build Manager supports English and Korean.** The calendar app and CLI messages are in Korean. This guide pairs Korean app labels with English instructions. The detailed project guides linked below are in Korean.
 
