@@ -125,7 +125,7 @@ class Engine(unittest.TestCase):
             (Path(d)/KEY_NAME).write_text("abc%2Bdef\n",encoding="utf-8")
             self.assertEqual(api_key(),"abc+def")
             with patch("mansecalendar.verification.fetch",side_effect=RuntimeError("secret")):
-                r=verify(self.calc("2024-01-01"))
+                r=verify(self.calc("2024-01-01"),"auto")
                 self.assertEqual(r["status"],"error")
                 self.assertNotIn("secret",str(r))
     def test_expired_xml_and_verify_auto_required(self):
@@ -146,7 +146,7 @@ class Engine(unittest.TestCase):
                 self.assertEqual(r["error_code"],"31")
                 self.assertNotIn("test-secret",str(r))
             with patch("mansecalendar.verification.urlopen",side_effect=HTTPError("https://example.invalid/?test-secret",403,"forbidden",{},BytesIO(b"<html>Forbidden</html>"))):
-                self.assertEqual(verify(self.calc("2024-01-01"))["status"],"error")
+                self.assertEqual(verify(self.calc("2024-01-01"),"auto")["status"],"error")
             with patch("mansecalendar.verification.urlopen",side_effect=AssertionError("network forbidden")) as net:
                 self.assertEqual(verify(self.calc("2024-01-01"),"off")["status"],"not_requested")
                 net.assert_not_called()

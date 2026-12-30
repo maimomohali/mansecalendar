@@ -2,6 +2,7 @@
 from contextlib import closing
 from pathlib import Path
 import sqlite3
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
@@ -15,6 +16,9 @@ from mansecalendar.verification import verify, KEY_NAME
 
 class Storage(unittest.TestCase):
     def setUp(self):
+        if sys.platform == "darwin":
+            from tests.mac_keychain import temporary_keychain
+            self.enterContext(temporary_keychain())
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)

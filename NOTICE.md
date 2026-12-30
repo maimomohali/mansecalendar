@@ -68,3 +68,23 @@ GitHub에서는 [소스 코드와 배치 파일](https://github.com/maimomohali/
 ## v0.5.2 Windows 런타임 보안 업데이트
 
 [CPython 3.14.11 Windows x64 공식 릴리스 매니페스트](https://www.python.org/ftp/python/3.14.11/windows-3.14.11.json)에 고정된 ZIP SHA-256을 확인해 사용합니다. TLS·XML 관련 [CPython 보안 수정](https://www.python.org/downloads/release/python-31318/)이 포함된 후속 유지보수 계열로 옮기며 OpenSSL 3.5.10, Expat 2.11.0, Tcl/Tk 9.0.5 및 새 구성품별 고지 원문을 확인합니다. 앱 자체의 MIT 및 지명 데이터 CC BY 4.0 조건은 유지합니다. [Windows 구성품 고지](docs/WINDOWS_NOTICES.md) 참조. Pillow 13.0.0은 빌드 전용이며 PNG만 처리하고 ImageMath를 사용하지 않습니다. 사용자 환경이나 개인정보 처리 경로, 계산 엔진은 바꾸지 않습니다.
+
+## v0.5.2 macOS 로컬 빌드 / Local macOS builds
+
+[빌드 안내 / Build guide](https://github.com/maimomohali/mansecalendar/blob/main/docs/MACOS_BUILD.md) · [고정 버전 / Build lock](https://github.com/maimomohali/mansecalendar/blob/main/packaging/macos/requirements.txt)
+
+이 Mac용 빌드는 소스에서 직접 생성합니다. 앱 안의 `Contents/Resources/Notices`에 있는 `LICENSE`, `NOTICE.md`, `licenses/`를 함께 보관하세요. 자체 코드의 MIT, GeoNames 자료의 CC BY 4.0 및 공통 실행 의존성 세 가지의 별도 조건은 위와 같습니다. 같은 프로젝트의 `momo.png`로 여러 크기의 Mac 아이콘을 만듭니다. 시스템 글꼴·키체인·CommonCrypto는 macOS가 제공하며 복제하지 않습니다. [키체인](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains)의 기록 보호 키와 선택한 KASI 비교용 인증키는 서로 다른 용도이며 둘 다 빌드에서 제외합니다. Mac에서 KASI는 GUI와 CLI 모두 기본 해제입니다.
+
+| 구성 / Component | 출처·이용 조건 / Origin and terms |
+|---|---|
+| [CPython 3.14.11 macOS universal2](https://www.python.org/downloads/release/python-31411/) · Python Software Foundation | [macOS 빌드 구성](https://github.com/python/cpython/blob/v3.14.11/Mac/BuildScript/build-installer.py)의 해당 CPU 실행 환경. PSF 및 구성품별 고지 `Python-LICENSE.txt`, `CPython-NOTICES.rst`. 수정 시 변경 요약과 원문 유지. |
+| [Tcl/Tk 9.0.5](https://www.tcl-lang.org/software/tcltk/license.html) · Tcl/Tk 기여자 | 사용·수정·상업적 재배포 시 `Tcl-license.terms`와 `Tk-license.terms` 등 구성품별 조건과 고지 유지. |
+| [OpenSSL 3.5.10](https://github.com/openssl/openssl/tree/openssl-3.5.10), [Expat 2.11.0](https://github.com/libexpat/libexpat/tree/R_2_11_0), [HACL*](https://github.com/python/cpython/tree/v3.14.11/Modules/_hacl) | OpenSSL 프로젝트와 기여자 Apache-2.0, Expat 기여자 및 HACL* 연구진 MIT. 원문과 표시 유지. |
+| [libmpdec 4.0.1](https://www.bytereef.org/mpdecimal/) · Stefan Krah, [Zstandard 1.6.0](https://github.com/facebook/zstd/tree/v1.6.0) · Meta 및 기여자 | 각각 BSD 2조항·3조항. 고지·면책 문구 유지, 보증으로 오인될 저작자 명칭 사용 금지. Mac용 `libmpdec-COPYRIGHT.txt`는 `packaging/macos/`에서 가져옵니다. |
+| [SQLite 3.50.4](https://sqlite.org/copyright.html) · D. Richard Hipp 및 기여자, [XZ 5.2.3의 liblzma](https://github.com/tukaani-project/xz/blob/v5.2.3/COPYING) · Lasse Collin 및 기여자 | 공개 영역으로 제공하는 라이브러리 부분만 사용. XZ 명령줄 도구는 포함하지 않습니다. |
+| [PyInstaller 6.22.3](https://pyinstaller.org/en/stable/license.html) · PyInstaller Development Team, [hooks-contrib 2026.11](https://pypi.org/project/pyinstaller-hooks-contrib/2026.11/) · 커뮤니티 | 빌드 도구는 GPL-2.0-or-later. 부트로더 예외에 따라 상업용 앱을 포함해 패키징 가능. 런타임 훅은 Apache-2.0. `PyInstaller-COPYING.txt` 및 부트로더 zlib 고지 보존. 도구 자체를 수정·배포하는 경우 GPL 소스 제공 의무 확인. |
+| 빌드 전용 도구 / Build only | [macholib 1.16.4](https://github.com/ronaldoussoren/macholib/blob/v1.16.4/LICENSE) · Bob Ippolito, Ronald Oussoren, [altgraph 0.17.5](https://pypi.org/project/altgraph/0.17.5/) · Istvan Albert 등, [setuptools 84.2.1](https://pypi.org/project/setuptools/84.2.1/) · PyPA 및 기여자 MIT. [packaging 26.4](https://pypi.org/project/packaging/26.4/) · Donald Stufft 및 기여자 Apache-2.0 또는 BSD 2조항. 빌드 환경 자체는 배포하지 않습니다. |
+
+각 허용 라이선스의 범위 안에서 상업적 사용·수정·재배포 시 원문과 저작자·면책 표시를 보존하고 Apache-2.0 구성품의 변경 및 해당 고지 의무를 따르세요. [Windows 고지](https://github.com/maimomohali/mansecalendar/blob/main/docs/WINDOWS_NOTICES.md)의 Microsoft 추가 조건은 Windows 구성품에 한정됩니다. 직접 만든 앱의 재배포 전에는 실제 포함된 파일과 각 약관을 다시 확인하세요. 적법성을 보증하지 않습니다.
+
+Keep the bundled notices under `Contents/Resources/Notices` with the app. The MIT license covers the project's code. The modified GeoNames data requires separate CC BY 4.0 attribution. Review the component licenses and any changes before redistribution. The project publishes source and build instructions for Mac. It does not publish a signed and notarized installer.

@@ -1,5 +1,6 @@
-"""Windows-friendly Tk GUI. Calendar math and verification shared with CLI."""
+"""Desktop Tk GUI. Calendar math and verification shared with CLI."""
 import re
+import sys
 from unicodedata import normalize
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog, font, simpledialog
@@ -14,6 +15,11 @@ from .chart import chart_block
 from .period_view import PeriodExplorer
 from .classification import tables, luck_title
 from .verification import verify
+
+if sys.platform == "darwin":
+    from .macos import ui as mac_ui
+else:
+    mac_ui = None
 
 def report(r):
     p=r["pillars"]
@@ -64,6 +70,8 @@ def masked_rows(records, query):
 def first_save_location(records):
     if records.msix is None:
         raise RecordError("저장 위치를 확인할 수 없습니다. 앱을 다시 시작해 주세요.")
+    if mac_ui:
+        return mac_ui.FIRST_SAVE
     if records.msix:
         return ("Microsoft Store판 · 사용자별 앱 데이터(LocalState)의 local_data 폴더에 저장합니다. "
                 "앱을 제거하거나 초기화하면 기록이 삭제됩니다.")
@@ -89,11 +97,13 @@ class FirstSaveDialog(simpledialog.Dialog):
         pages = ttk.Frame(master)
         pages.pack(fill="both", expand=True)
         width = min(self.winfo_pixels("324p"), self.winfo_screenwidth() - 100)
-        self.notice = ttk.Label(pages, wraplength=width, justify="left", anchor="nw", text=(
-            self.location + " 다른 설치판으로 기록이 자동 이전되지 않습니다.\n\n"
+        recovery = mac_ui.RECOVERY if mac_ui else (
             "명식은 현재 Windows 계정으로 암호화됩니다. 복구하려면 보통 저장 당시의 PC와 "
             "Windows 계정이 필요합니다. PC를 바꾸거나 Windows를 다시 설치하면 "
-            "백업이 있어도 복구하지 못할 수 있습니다."))
+            "백업이 있어도 복구하지 못할 수 있습니다.")
+        location = self.location if mac_ui else self.location + " 다른 설치판으로 기록이 자동 이전되지 않습니다."
+        self.notice = ttk.Label(pages, wraplength=width, justify="left", anchor="nw",
+                                text=f"{location}\n\n{recovery}")
         self.guide = ttk.Label(pages, wraplength=width, justify="left", anchor="nw", text=(
             "백업 전에는 앱을 모두 닫고 local_data 폴더 전체를 안전한 개인 저장소에 복사하세요.\n\n"
             "복구 전에는 현재 폴더를 따로 보관한 뒤 호환되는 백업 폴더 전체를 원래 위치로 되돌리세요. "
@@ -185,6 +195,7 @@ class App:
         self.key_label = tk.StringVar()
         self.revision = 0
         self.pending = self.luck = self.explorer = None
+        self._align_chart = False
         self.executor = ThreadPoolExecutor(max_workers=1)
         self.date = tk.StringVar()
         self.time = tk.StringVar()
@@ -204,10 +215,15 @@ class App:
         self.corrected = tk.StringVar()
         self.step = tk.StringVar()
 
-        self.family = "Malgun Gothic" if root.tk.call("tk", "windowingsystem") == "win32" else "Noto Sans CJK KR"
-        self.font = (self.family, 11)
-        self.bold = (self.family, 11, "bold")
+        if mac_ui:
+            self.family = mac_ui.family(root)
+        else:
+            self.family = "Malgun Gothic" if root.tk.call("tk", "windowingsystem") == "win32" else "Noto Sans CJK KR"
+        self.font = (self.family, 13 if mac_ui else 11)
+        self.bold = (*self.font, "bold")
         unit = root.winfo_fpixels("1i") / 96
+        if mac_ui:
+            unit = max(1, unit)  # Aqua reports logical points even on a Retina display.
         sw, sh = root.winfo_screenwidth()-48, root.winfo_screenheight()-100
         self.width = max(round(560 * unit), min(round(700 * unit), sw-72))
         style = ttk.Style(root)
@@ -293,6 +309,8 @@ class App:
         root.geometry(f"{min(self.width+90, sw)}x{min(round(720*unit), sh)}")
         self.idle = IdleGuard(root, self.close)
         root.protocol("WM_DELETE_WINDOW", self.close)
+        if mac_ui and root.tk.call("tk", "windowingsystem") == "aqua":
+            mac_ui.install_bindings(self)
 
     def toggle_idle(self):
         self.idle.set_paused(self.records.msix is False and self.keep_open.get())
@@ -302,7 +320,8 @@ class App:
     def privacy_notice(self, parent):
         box = tk.Frame(parent, bg=PALE, padx=14, pady=9)
         box.pack(fill="x", pady=(6, 8))
-        tk.Label(box, text="공용 PC에서는 저장하지 마세요. 자리를 비울 때는 Windows + L로 잠그세요.",
+        lock = mac_ui.PRIVACY if mac_ui else "공용 PC에서는 저장하지 마세요. 자리를 비울 때는 Windows + L로 잠그세요."
+        tk.Label(box, text=lock,
                  bg=PALE, fg=TEAL, font=(self.family, 10, "bold"), anchor="w",
                  justify="left", wraplength=self.width-65).pack(fill="x")
         tk.Label(box, textvariable=self.storage_note, bg=PALE, fg=INK, font=(self.family, 10),
@@ -320,7 +339,8 @@ class App:
     def build_home(self, unit):
         art = tk.PhotoImage(file=str(Path(__file__).with_name("momo.png")))
         self.icon = art.subsample(9)
-        self.root.iconphoto(True, self.icon)
+        if not mac_ui:
+            self.root.iconphoto(True, self.icon)
         self.mascot = art.subsample(2 if unit < 1.7 else 1)
         ivory = "#fffaf0"
         banner = tk.Frame(self.home, bg=ivory, padx=14, pady=18)
@@ -488,6 +508,8 @@ class App:
                 self.migrate_btn.grid()
                 self.storage_note.set("기존 명식은 평문으로 저장되어 있습니다. 지금은 조회만 가능합니다.\n"
                                       "홈에서 ‘기존 기록 암호화’를 마치면 저장·삭제할 수 있습니다.")
+            elif mac_ui:
+                self.storage_note.set(mac_ui.STORAGE_NOTE)
             else:
                 warning = ("앱을 제거하거나 초기화하면 기록이 삭제됩니다." if self.records.msix
                            else "기존 백업이나 동기화된 사본은 별도로 관리하세요.")
@@ -496,7 +518,8 @@ class App:
             self.count.set(f"저장된 만세력  {count}건" if count else "저장된 만세력  0건  ·  아직 저장한 명식이 없습니다.")
             self.list_btn.configure(state="normal" if count else "disabled")
         except RecordError as exc:
-            self.storage_note.set("저장 기록을 확인할 수 없습니다. 저장 위치와 Windows 계정을 확인하세요.")
+            self.storage_note.set(mac_ui.STORAGE_ERROR if mac_ui else
+                                  "저장 기록을 확인할 수 없습니다. 저장 위치와 Windows 계정을 확인하세요.")
             self.count.set(f"저장 건수 확인 실패  ·  {exc}")
             self.list_btn.configure(state="disabled")
 
@@ -590,14 +613,28 @@ class App:
             messagebox.showerror("조회 오류", "기록을 읽을 수 없습니다. DB 형식과 손상 여부를 확인하세요.",
                                  parent=self.root)
 
+    def _chart_offset(self):
+        return max(0, self.natal.bar.winfo_rooty() - self.p2.master.winfo_rooty() - 2)
+
+    def _scroll_to_chart(self):
+        region = self.view.tk.splitlist(self.view.cget("scrollregion"))
+        self.view.yview_moveto(self._chart_offset() / max(1, int(region[3])))
+
     def show_charts(self):
         """Align the first title without scrolling past warnings on initial recall."""
         if self.page != 4 or self.natal is None:
             return
         self.root.update_idletasks()
-        outer = self.p2.master
-        top = self.natal.bar.winfo_rooty() - outer.winfo_rooty()
-        self.view.yview_moveto(max(0, top - 2) / outer.winfo_height())
+        if mac_ui:
+            # On a tall Aqua window the remaining content can be shorter than
+            # the viewport. Give the explicit jump enough room to align.
+            self._align_chart = True
+            self.layout()
+            self.root.update_idletasks()
+        self._scroll_to_chart()
+        if mac_ui:
+            # Commit the canvas move before Aqua delivers the focus event.
+            self.root.update_idletasks()
         self.natal.view.focus_set()
 
     def changed(self, *_):
@@ -659,14 +696,15 @@ class App:
         self.custom_btn.configure(state="normal" if self.check.get() else "disabled")
         self.pick_btn.configure(state="normal" if active else "disabled")
         self.restore_btn.configure(state="normal" if active else "disabled")
-        self.key_label.set((self.key_path.get() or "파일을 선택해야 비교할 수 있습니다.") if active
-                           else "기본 경로  ·  Windows 문서(Documents) / saju_dataportal_api_key.txt")
+        default = mac_ui.KEY_DEFAULT if mac_ui else "기본 경로  ·  Windows 문서(Documents) / saju_dataportal_api_key.txt"
+        selected = "별도 인증키 파일 선택됨 · 이번 실행에서만 사용" if mac_ui and self.key_path.get() else self.key_path.get()
+        self.key_label.set((selected or "파일을 선택해야 비교할 수 있습니다.") if active else default)
 
     def pick_key(self):
         if self.custom.get() and self.check.get():
             try:
-                selected = filedialog.askopenfilename(parent=self.root, title="인증키 파일 선택",
-                                                      filetypes=[("모든 파일", "*")])
+                options = {} if mac_ui else {"filetypes": [("모든 파일", "*")]}
+                selected = filedialog.askopenfilename(parent=self.root, title="인증키 파일 선택", **options)
             except (OSError, tk.TclError):
                 selected = ""
                 messagebox.showerror("파일 선택", "파일 선택창을 열 수 없습니다.", parent=self.root)
@@ -686,6 +724,8 @@ class App:
         left, _, right, h = self.view.bbox(self.window)
         w = right - left
         self.view.coords(self.window, max(0, (width-w)//2), 0)
+        if self._align_chart and self.page == 4 and self.natal is not None:
+            h = max(h, self._chart_offset() + height)
         self.view.configure(scrollregion=(0, 0, max(width, w), max(height, h)))
         if h > height:
             self.vertical.grid(row=1, column=1, sticky="ns")
@@ -702,6 +742,11 @@ class App:
 
     def reveal(self, event):
         widget = event.widget
+        if self._align_chart and self.page == 4 and self.natal and widget is self.natal.view:
+            # Aqua may still report the pre-jump screen coordinates. Keep the
+            # absolute title anchor instead of adding a second relative scroll.
+            self._scroll_to_chart()
+            return
         if widget.winfo_toplevel() != self.root or widget in (self.view, self.keep_open_btn) or isinstance(widget, (tk.Tk, tk.Frame, ttk.Frame)):
             return
         for axis in ("x", "y"):
@@ -834,7 +879,10 @@ class App:
         self.result_privacy = self.privacy_notice(output)
         self.actions = ttk.Frame(output)
         location = {True: "사용자 앱 데이터 / LocalState", False: "앱 폴더"}.get(self.records.msix)
-        label = f"저장 위치  ·  {location} / local_data/saju_records.sqlite3" if location else "저장 위치 확인 불가"
+        if mac_ui and location:
+            label = f"저장 위치  ·  {mac_ui.LOCATION}/local_data/saju_records.sqlite3"
+        else:
+            label = f"저장 위치  ·  {location} / local_data/saju_records.sqlite3" if location else "저장 위치 확인 불가"
         ttk.Label(self.actions, text=label,
                   font=(self.family, 10), foreground=MUTED, wraplength=self.width-50).pack(anchor="w")
         self.save_btn = ttk.Button(self.actions, text="만세력 저장", style="Primary.TButton",
@@ -853,6 +901,7 @@ class App:
         self.output.pack(side="left", fill="both", expand=True)
 
     def render(self, result=None, charts=None):
+        self._align_chart = False
         for child in self.charts.winfo_children():
             child.destroy()
         self.natal = self.luck = self.explorer = None

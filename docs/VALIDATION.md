@@ -1,3 +1,23 @@
+<a id="desktop"></a>
+# v0.5.2 플랫폼별 검증 범위 (2026-12-30)
+
+아래는 자동 검사 대상입니다. 성공 여부와 실제 사용한 OS 버전·CPU는 [대상 커밋의 Actions 실행 기록](https://github.com/maimomohali/mansecalendar/actions)에서 확인하세요. 테스트가 실행되지 않았거나 제외된 항목은 통과로 집계하지 않습니다.
+
+| 검사 | 확인할 동작 | 별도로 확인할 항목 |
+|---|---|---|
+| [공통 계산·GUI](../tests/gui_smoke.py) | 동일한 [tzdata](../requirements.txt)의 Asia/Seoul 사용, 합성 윤달·절입·진태양시 23시 경계, CLI 출력, Tk 입력·계산·표·중복·저장·재시작·조회·삭제, KASI 미사용과 모의 만료 | 실제 인증키와 운영 API는 사용하지 않음. 기기별 화면 배율과 사용성 |
+| [Windows](../.github/workflows/test.yml) · [MSI](../.github/workflows/windows-msi.yml) | Windows에서 DPAPI·이전 형식 호환, 빌드 관리자와 MSI 설치·업데이트·제거, 시험용 MSIX | GitHub 호스팅 Windows 결과로 Windows 10·11 실제 PC의 설치나 Microsoft Store 인증·업데이트까지 확인할 수 없음 |
+| [macOS](../.github/workflows/macos.yml) | `xcode-27`의 Apple Silicon, `macos-26`의 Apple Silicon과 `macos-26-intel`의 Intel을 대상으로 `sw_vers`와 `uname -m` 대조. [저장 위치·CLI 기본값](../tests/test_macos_app.py)과 [임시 키체인·기록 인증·키 분실·다른 형식 거부](../tests/test_macos_protection.py) | 실제 사용자 키체인 접근 대화상자, 계정·기기 교체 후 복구, 트랙패드와 고해상도 화면의 체감 동작 |
+| [Mac 패키지](../packaging/macos/build.py) | 운영체제별 빌드 도구와 함께 배포할 파일 구분, 서명·CPU·라이브러리·지명과 시간대 자료 확인. DMG를 읽기 전용으로 열고 임시 설치 폴더에 복사한 앱을 LaunchServices로 시작해 합성 입력으로 오프라인 계산 | Finder에서 직접 드래그 설치·교체·제거, Python이 전혀 없는 별도 기기, 다운로드 후 Gatekeeper 판단, Developer ID 서명과 공증은 별개 |
+
+소스와 설치판을 비교할 때는 개인 자료와 인증키가 없는 계정을 사용합니다. [Mac 절차](MACOS_BUILD.md)와 [Windows 절차](WINDOWS_BUILD.md)의 음력 윤달 `20230201`, `1440`, 여성, 동경 127°, 위도 미입력, KASI 해제를 양쪽에서 확인하세요. 양력 `2023-03-22`, 보정 시각, 원국, 대운 순역과 첫 시작일을 비교하고 DB나 키를 복사하지 마세요.
+
+### Mac 앱의 저장·재실행 검사
+
+일반 DMG 검사는 임시 홈에서 앱을 열고 저장 없이 계산합니다. 저장 검사는 일회용 GitHub Mac에서만 같은 패키징 절차에 시험용 진입점을 더해 실행합니다. 임시 키체인과 임시 홈을 사용해 첫 저장을 확인하고 앱을 종료합니다. 같은 서명의 앱을 다시 복사해 새 프로세스에서 저장한 명식을 조회하고 DB가 바뀌지 않았는지 확인합니다. 개인 로그인 키체인이나 실제 명식을 사용하지 않습니다. 새로 빌드해 서명이 달라진 앱으로 교체할 때 macOS가 키체인 접근을 다시 요청할 수 있으며, 이 상황을 자동 승인하거나 실제 사용자 권한을 시험하지 않습니다.
+
+The ordinary DMG test opens the copied app and calculates offline without saving. A disposable CI build adds a test entry point for saving a synthetic chart, replacing the app with an identical signed copy, then reopening the chart in a new process with a temporary home and Keychain. This does not test consent prompts or a new build with a different ad hoc signature.
+
 # 초기 검증 기록 (2026-12-27)
 
 - Linux Python 3.12.16, 고정 의존성 설치 후 18개 unittest 통과, pip check 정상.

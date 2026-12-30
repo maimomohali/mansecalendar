@@ -1,13 +1,16 @@
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from zoneinfo import ZoneInfo
+from importlib.resources import files
 import math
 import re
 import astronomy
 from korean_lunar_calendar import KoreanLunarCalendar
 
 UTC = timezone.utc
-KOREA = ZoneInfo("Asia/Seoul")
+# Pin the same historical rules on systems that also ship a separate tzdb.
+with files("tzdata").joinpath("zoneinfo", "Asia", "Seoul").open("rb") as _seoul:
+    KOREA = ZoneInfo.from_file(_seoul, key="Asia/Seoul")
 STEMS = "甲乙丙丁戊己庚辛壬癸"
 BRANCHES = "子丑寅卯辰巳午未申酉戌亥"
 K_STEMS = "갑을병정무기경신임계"

@@ -165,4 +165,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.platform == "darwin":
+        from tests.mac_keychain import temporary_keychain
+        with temporary_keychain():
+            main()
+    else:
+        main()
