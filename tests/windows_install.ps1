@@ -15,6 +15,8 @@ $exe = Join-Path $folder 'MomoManseCalendar.exe'
 $data = Join-Path $folder 'local_data'
 $marker = Join-Path $data 'ci-preservation-test.txt'
 $token = [guid]::NewGuid().ToString()
+$database = Join-Path $data 'saju_records.sqlite3'
+$script:upgradeDbHash = ''
 $links = @(
     Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) '모모의 만세력.lnk'
     Join-Path ([Environment]::GetFolderPath('Programs')) '모모의 만세력.lnk'
@@ -42,7 +44,11 @@ function Assert-Marker {
         [IO.File]::ReadAllText($marker) -cne $token) {
         throw 'Installation or removal changed the synthetic data.'
     }
-    if (Test-Path -LiteralPath (Join-Path $data 'saju_records.sqlite3')) {
+    if ($script:upgradeDbHash) {
+        if (-not (Test-Path -LiteralPath $database -PathType Leaf) -or (Get-FileHash $database -Algorithm SHA256).Hash -cne $script:upgradeDbHash) {
+            throw 'Encrypted synthetic record changed during upgrade.'
+        }
+    } elseif (Test-Path -LiteralPath $database) {
         throw 'The app created a database without a save request.'
     }
 }
@@ -103,11 +109,11 @@ function Test-Shortcut([string]$Link, [string]$ExpectedVersion = '') {
 
 Assert-AppAbsent
 if (Test-Path -LiteralPath $folder) { throw 'Test requires a clean installation directory.' }
-$testUpgrade = $package.Name -ceq 'MomoManseCalendar-Setup-0.5.1.msi'
+$testUpgrade = $package.Name -ceq 'MomoManseCalendar-Setup-0.5.2.msi'
 foreach ($link in $links) {
     Invoke-Installer '/i'
     try {
-        if ($testUpgrade) { Assert-AppVersion '0.5.1' }
+        if ($testUpgrade) { Assert-AppVersion '0.5.2' }
         if ($link -eq $links[0]) {
             if (Test-Path -LiteralPath $data) { throw 'Installer created local_data.' }
             Test-Shortcut $link
@@ -130,6 +136,10 @@ function Remove-TestMarker {
     # Remove only our marker and empty directories. Unexpected leftovers fail the test.
     Assert-Marker
     Remove-Item -LiteralPath $marker
+    if ($script:upgradeDbHash) {
+        Remove-Item -LiteralPath $database
+        $script:upgradeDbHash = ''
+    }
     [IO.Directory]::Delete($data, $false)
     [IO.Directory]::Delete($folder, $false)
 }
@@ -139,26 +149,35 @@ Write-Output 'MSI install, desktop launch, uninstall, reinstall, Start menu laun
 
 # This pair is pinned intentionally. A future target needs its own pinned baseline source.
 if ($testUpgrade) {
-    $previous = Join-Path $env:GITHUB_WORKSPACE 'previous-src\dist\MomoManseCalendar-Setup-0.5.0.msi'
+    $previous = Join-Path $env:GITHUB_WORKSPACE 'previous-src\dist\MomoManseCalendar-Setup-0.5.1.msi'
     if (-not (Test-Path -LiteralPath $previous -PathType Leaf)) { throw 'Missing locally built baseline.' }
     Assert-AppAbsent
     if (Test-Path -LiteralPath $folder) { throw 'Upgrade test requires a clean profile.' }
     Invoke-Installer '/i' $previous
     $active = $previous
     try {
-        Assert-AppVersion '0.5.0'
-        Test-Shortcut $links[0] '0.5.0'
+        Assert-AppVersion '0.5.1'
+        Test-Shortcut $links[0] '0.5.1'
         if (Test-Path -LiteralPath $data) { throw 'The baseline created local_data on first launch.' }
         [void](New-Item -ItemType Directory -Path $data)
         [IO.File]::WriteAllText($marker, $token)
 
-        # Install over v0.5.0 without first removing it.
+        $previousPython = Join-Path $env:RUNNER_TEMP 'previous-venv\Scripts\python.exe'
+        $upgradeScript = Join-Path $env:GITHUB_WORKSPACE 'tests\windows_upgrade_records.py'
+        $previousSource = Join-Path $env:GITHUB_WORKSPACE 'previous-src'
+        & $previousPython -B $upgradeScript create $previousSource $database
+        if ($LASTEXITCODE) { throw 'Synthetic DPAPI baseline record creation failed.' }
+        $script:upgradeDbHash = (Get-FileHash $database -Algorithm SHA256).Hash
+
+        # Install over v0.5.1 without first removing it.
         Invoke-Installer '/i'
         $active = $package.FullName
-        Assert-AppVersion '0.5.1'
+        Assert-AppVersion '0.5.2'
+        & python -B $upgradeScript verify $env:GITHUB_WORKSPACE $database
+        if ($LASTEXITCODE) { throw 'Encrypted baseline record did not open with updated runtime.' }
         Assert-Marker
         foreach ($link in $links) {
-            Test-Shortcut $link '0.5.1'
+            Test-Shortcut $link '0.5.2'
             Assert-Marker
         }
     } finally {
@@ -166,5 +185,5 @@ if ($testUpgrade) {
     }
     Assert-AppAbsent
     Remove-TestMarker
-    Write-Output 'Verified v0.5.0 to v0.5.1 upgrade, shortcut launches, data preservation and removal.'
+    Write-Output 'Verified v0.5.1 to v0.5.2 upgrade, shortcut launches, data preservation and removal.'
 }

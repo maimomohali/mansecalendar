@@ -2,7 +2,9 @@
 
 # 모모의 만세력 (Momo’s Korean Four Pillars Calendar)
 
-**Windows 11 x64 · v0.5.1 · Free**
+**Windows 11 x64 · v0.5.2 · Free**
+
+v0.5.2 updates the bundled Windows runtime to security-patched CPython 3.14.11 x64 without changing the calculation rules or chart database format. Build Manager prepares a new isolated environment and preserves the previous one.
 
 See the [version history](Versionhistory.md) for major changes, upgrade notes and links to the commits behind each version.
 
@@ -53,9 +55,11 @@ Double-click [`Build_Manager.bat`](Build_Manager.bat). Build Manager opens in Ko
 
 If you change the display language, reopen Build Manager once Windows has applied the change. Buttons in standard Windows dialogs follow the system language. The calendar windows opened during tests remain in Korean.
 
-1. The launcher looks for **CPython 3.13.17 x64 with Tcl/Tk**. If it cannot find a compatible runtime, it asks for permission to download a ZIP from python.org. It verifies the SHA-256 hash and prepares the runtime inside the project’s `.venv-runtime` folder. This step does not install Python system-wide.
+1. The launcher looks for **CPython 3.14.11 x64 with Tcl/Tk**. If it cannot find a compatible runtime, it asks for permission to download a ZIP from python.org. It verifies the SHA-256 hash and prepares the runtime inside the project’s `.venv-runtime-31411` folder. This step does not install Python system-wide.
 2. Select **Build MSI in one step** to prepare the build environment, run the test suite and build the installer in that order.
 3. When the build finishes, select **Open output folder**. Review [installation and security checks](#check-and-install-your-msi) before opening the MSI.
+
+The image below shows the previous v0.5.1; the runtime version and environment name now differ.
 
 ![Build Manager showing the single-step build and the six individual controls](docs/build-manager-en.png)
 
@@ -63,7 +67,7 @@ For a hands-on walkthrough, start with **Set up environment** and use the indivi
 
 | Button | What it does |
 |---|---|
-| **Set up environment** | Creates the `.venv-build` virtual environment and installs the [pinned build dependencies](requirements-windows-build.txt) with hash verification. |
+| **Set up environment** | Creates the `.venv-build-31411` virtual environment and installs the [pinned build dependencies](requirements-windows-build.txt) with hash verification. |
 | **Run Python source** | Runs the app from the working copy so you can try a change before packaging it. |
 | **Run all tests** | Checks dependencies, unit tests, offline calculations, the GUI, encrypted storage and idle timeout. Let the test windows close automatically. |
 | **Build EXE** | Runs the tests, then creates a Windows executable and its supporting files. |
@@ -73,7 +77,7 @@ For a hands-on walkthrough, start with **Set up environment** and use the indivi
 ### Build outputs
 
 - **EXE folder** — Run `dist\MomoManseCalendar\MomoManseCalendar.exe`. Keep the entire folder together, including `_internal`. If the output folder already exists, the next build uses a suffix such as `-2`. The EXE requires its supporting files. If you save a chart while testing, the folder may also contain personal data. Never share it.
-- **MSI installer** — Copy just `dist\MomoManseCalendar-Setup-0.5.1.msi` to the target PC. Build Manager asks before replacing an existing MSI of the same name. Save any earlier installer you need before rebuilding.
+- **MSI installer** — Copy just `dist\MomoManseCalendar-Setup-0.5.2.msi` to the target PC. Build Manager asks before replacing an existing MSI of the same name. Save any earlier installer you need before rebuilding.
 
 Building does not increment the application version or update an installed copy. Windows Installer may treat a rebuilt MSI of the same version as the same product. Test repeated builds in a clean Windows environment.
 
@@ -96,7 +100,7 @@ py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m mansecalendar --gui
 ```
 
-These commands use `.venv`. If you prepared only the Build Manager environment, use `.venv-build\Scripts\python.exe` for the CLI and test commands below. See [Python setup and troubleshooting](docs/PYTHON_SETUP.md).
+These commands use `.venv`. If you prepared only the Build Manager environment, use `.venv-build-31411\Scripts\python.exe` for the CLI and test commands below. See [Python setup and troubleshooting](docs/PYTHON_SETUP.md).
 
 ## Check and install your MSI
 
@@ -106,7 +110,7 @@ Locally built MSI and EXE files have **no publisher code signature**. [Microsoft
 2. If you copied the installer, open PowerShell in the destination folder and compare the following result with the SHA-256 value from the original build.
 
    ```powershell
-   (Get-FileHash -LiteralPath '.\MomoManseCalendar-Setup-0.5.1.msi' -Algorithm SHA256).Hash
+   (Get-FileHash -LiteralPath '.\MomoManseCalendar-Setup-0.5.2.msi' -Algorithm SHA256).Hash
    ```
 
 3. Stop if the values differ. A match checks the copy only. It cannot establish the publisher’s identity or prove that a file is safe. Separate builds of the same source can yield different hashes.

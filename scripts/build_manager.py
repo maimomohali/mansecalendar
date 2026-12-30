@@ -56,7 +56,7 @@ class Manager:
         tk.Label(header, image=self.image, bg=INK).pack(side="left", padx=(0, 12))
         tk.Label(header, text=tr("heading"), bg=INK, fg="white",
                  font=(self.font, 15, "bold")).pack(side="left")
-        tk.Label(header, text=f"v{tasks.VERSION}\nPython 3.13.17  ·  x64", justify="right",
+        tk.Label(header, text=f"v{tasks.VERSION}\nPython 3.14.11  ·  x64", justify="right",
                  bg=INK, fg="#C3E4E2", font=(self.font, 10)).pack(side="right")
 
         body = tk.Frame(root, bg=PAPER, padx=20, pady=15)

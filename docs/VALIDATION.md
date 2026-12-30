@@ -206,3 +206,7 @@ MSIX는 Windows SDK MakeAppx로 생성 후 다시 풀어 검사합니다. CI의 
 - [Windows 사용자 표시 언어](https://learn.microsoft.com/en-us/windows/win32/api/winnls/nf-winnls-getuserdefaultuilanguage)를 시작할 때 확인합니다. 한국어일 때만 한국어로 표시합니다. 그 밖의 언어와 확인 실패 시에는 영어로 표시합니다. 표시 문구는 테스트와 패키징의 실행 조건에 사용하지 않습니다.
 - [시작 안내](../tests/test_build_launcher.py)에서 한국어, 영어, 일본어와 언어 조회 예외를 모의 처리합니다. [표시 언어와 오류 검사](../tests/test_build_manager.py)는 번역 항목의 형식과 숨겨야 할 오류 원문을 확인합니다. [Tk 창 검사](../tests/test_build_manager_language.py)에서 두 언어의 버튼, 진행 상황, 완료와 실패, 교체 취소를 비교합니다.
 - OS의 표시 언어를 실제로 바꾸는 시험은 하지 않습니다. 기본 확인창과 파일 탐색기 등 Windows가 직접 표시하는 부분은 시스템 설정을 따릅니다. 만세력 본체, CLI, 계산 결과와 데이터 형식은 이 변경의 대상이 아닙니다.
+
+## v0.5.2 Windows 보안 런타임 검증
+
+CPython 3.14.11 x64의 공식 Windows 배포 매니페스트(일반 GIL 빌드)와 ZIP 해시를 대조한다. CPython 3.14.11, OpenSSL 3.5.10, Expat 2.11.0 및 Tcl/Tk 9.0을 빌드 시작 시 확인한다. Tcl/Tk 9 자료는 DLL 안에 내장되어 있으므로 8.6의 외부 경로를 사용하지 않는다. Pillow는 빌드 시 고정 PNG만 읽고 실행판에서 제외한다. v0.5.1을 별도의 이전 런타임에서 재현해 설치→업데이트→기존 기록 유지→제거를 Windows CI에서 확인한다. 구버전 런타임은 업그레이드 검사에만 사용한다. Store 실제 인증·설치·업데이트는 별개이며 합성 MSIX 구조/압축 해제 실행 검사를 실제 게시 성공으로 간주하지 않는다.

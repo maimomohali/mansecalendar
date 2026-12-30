@@ -22,7 +22,7 @@ class BuildLauncher(unittest.TestCase):
         (scripts / "build_manager.py").write_text(
             "import sys\n"
             "assert sys.flags.isolated and sys.dont_write_bytecode\n"
-            "assert sys.version_info[:3] == (3, 13, 17)\n"
+            "assert sys.version_info[:3] == (3, 14, 11)\n"
             "assert sys.argv[1:] == ['--smoke']\n"
             "raise SystemExit(37)\n", encoding="ascii")
         self.system = Path(os.environ["SystemRoot"]) / "System32"
@@ -37,8 +37,8 @@ class BuildLauncher(unittest.TestCase):
 
     def test_missing_runtime_fails_without_changing_files(self):
         self.assertEqual(self.launch(), 1)
-        self.assertFalse(list(self.root.glob(".venv-runtime*")))
-        partial = self.root / ".venv-runtime"
+        self.assertFalse(list(self.root.glob(".venv-runtime-31411*")))
+        partial = self.root / ".venv-runtime-31411"
         partial.mkdir()
         marker = partial / "existing.txt"
         marker.write_text("keep", encoding="ascii")
@@ -46,10 +46,19 @@ class BuildLauncher(unittest.TestCase):
         self.assertEqual(marker.read_text(encoding="ascii"), "keep")
 
     def test_path_interpreter_requires_exact_build_and_propagates_exit(self):
-        exact = (sys.implementation.name == "cpython" and sys.version_info[:3] == (3, 13, 17)
+        exact = (sys.implementation.name == "cpython" and sys.version_info[:3] == (3, 14, 11)
                  and sysconfig.get_platform() == "win-amd64")
         self.assertEqual(self.launch(sys.base_prefix), 37 if exact else 1)
-        self.assertFalse(list(self.root.glob(".venv-runtime*")))
+        self.assertFalse(list(self.root.glob(".venv-runtime-31411*")))
+
+    def test_previous_runtime_is_preserved(self):
+        old = self.root / ".venv-runtime"
+        old.mkdir()
+        marker = old / "existing.txt"
+        marker.write_text("keep", encoding="ascii")
+        self.assertEqual(self.launch(), 1)
+        self.assertEqual(marker.read_text(encoding="ascii"), "keep")
+        self.assertFalse(list(self.root.glob(".venv-runtime-31411*")))
 
     def test_bootstrap_messages_follow_display_language_offline(self):
         batch = (self.root / "Build_Manager.bat").read_text(encoding="ascii")
@@ -60,7 +69,7 @@ class BuildLauncher(unittest.TestCase):
             for message in catalog[language].values():
                 self.assertTrue(message.strip())
                 self.assertEqual(any("가" <= c <= "힣" for c in message), language == "ko")
-            for marker in ("python.org", "SHA-256", ".venv-runtime"):
+            for marker in ("python.org", "SHA-256", ".venv-runtime-31411"):
                 self.assertIn(marker, catalog[language]["download"])
 
         # Execute only the launcher's message selector. Substitute a culture object

@@ -24,7 +24,7 @@ TEXT = {
     "sequence": ("개발환경 구성  →  전체 테스트  →  MSI 빌드", "Set up environment  →  Run all tests  →  Build MSI"),
     "tools": ("단계별 작업", "Individual tasks"),
     "idle": ("작업 대기 중", "Ready"),
-    "ready": ("전용 환경 있음  ·  .venv-build", "Environment found  ·  .venv-build"),
+    "ready": ("전용 환경 있음  ·  .venv-build-31411", "Environment found  ·  .venv-build-31411"),
     "missing": ("먼저 개발환경을 구성하세요", "Set up the environment first"),
     "all": ("한 번에 MSI 만들기", "Build MSI in one step"),
     "setup": ("개발환경 구성", "Set up environment"),
