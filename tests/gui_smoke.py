@@ -341,7 +341,20 @@ def linked_flow(app, item, records):
         app.chart_btn.invoke()
         root.update()
         top = app.view.winfo_rooty()
-        assert top <= app.natal.bar.winfo_rooty() <= top + 4
+        offset = app.natal.bar.winfo_rooty() - top
+        assert 0 <= offset <= 4, (offset, app.view.winfo_height(), app.view.yview())
+        if sys.platform == "darwin":
+            # Exercise a viewport taller than the four charts. The button
+            # should keep its two-pixel margin even at the bottom of the page.
+            root.geometry("1200x1080")
+            root.update()
+            app.chart_btn.invoke()
+            root.update()
+            offset = app.natal.bar.winfo_rooty() - app.view.winfo_rooty()
+            assert 0 <= offset <= 4, (offset, app.view.winfo_height(), app.view.yview())
+            print("Aqua chart jump checked at two window sizes", flush=True)
+            root.geometry("1200x900")
+            root.update()
         if app.view.winfo_height() >= 900 and root.tk.call("tk", "windowingsystem") == "win32":
             assert panel.detail.winfo_rooty() + panel.detail.winfo_height() <= top + app.view.winfo_height()
         pillar_width = app.natal.winfo_width()
@@ -552,6 +565,9 @@ def exercise_gui():
             assert root.tk.call("tk", "windowingsystem") == "aqua"
             assert "키체인" in app.storage_note.get() and "Windows" not in app.storage_note.get()
             assert "~/Documents/" in app.key_label.get() and not app.check.get()
+            storage = "~/Library/Application Support/MomoManseCalendar/local_data/saju_records.sqlite3"
+            assert any(storage in str(w.cget("text")) for w in app.actions.winfo_children()
+                       if w.winfo_class() == "TLabel")
             assert app.family and root.tk.call("info", "commands", "::tk::mac::Quit")
             for event in ("<Command-s>", "<Command-f>", "<Command-w>", "<Shift-MouseWheel>"):
                 assert root.bind(event)

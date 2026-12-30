@@ -1,5 +1,13 @@
 name: macOS
-on: [push, pull_request]
+# Run the integrated change once per PR, then check the resulting main commit.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -8,7 +16,7 @@ jobs:
   desktop:
     name: Mac ${{ matrix.image }} / ${{ matrix.cpu }}
     runs-on: ${{ matrix.image }}
-    timeout-minutes: 18
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -57,3 +65,7 @@ jobs:
           bash packaging/macos/build.command
           shasum -a 256 dist/MomoManseCalendar-*-macOS-*.dmg >> "$GITHUB_STEP_SUMMARY"
           # Test images stay on this disposable runner. Publish source only.
+      - name: Check first save, app replacement and restart with an isolated Keychain
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        timeout-minutes: 7
+        run: bash packaging/macos/build.command --ci-records

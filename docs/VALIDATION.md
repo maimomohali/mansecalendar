@@ -12,6 +12,12 @@
 
 소스와 설치판을 비교할 때는 개인 자료와 인증키가 없는 계정을 사용합니다. [Mac 절차](MACOS_BUILD.md)와 [Windows 절차](WINDOWS_BUILD.md)의 음력 윤달 `20230201`, `1440`, 여성, 동경 127°, 위도 미입력, KASI 해제를 양쪽에서 확인하세요. 양력 `2023-03-22`, 보정 시각, 원국, 대운 순역과 첫 시작일을 비교하고 DB나 키를 복사하지 마세요.
 
+### Mac 앱의 저장·재실행 검사
+
+일반 DMG 검사는 임시 홈에서 앱을 열고 저장 없이 계산합니다. 저장 검사는 일회용 GitHub Mac에서만 같은 패키징 절차에 시험용 진입점을 더해 실행합니다. 임시 키체인과 임시 홈을 사용해 첫 저장을 확인하고 앱을 종료합니다. 같은 서명의 앱을 다시 복사해 새 프로세스에서 저장한 명식을 조회하고 DB가 바뀌지 않았는지 확인합니다. 개인 로그인 키체인이나 실제 명식을 사용하지 않습니다. 새로 빌드해 서명이 달라진 앱으로 교체할 때 macOS가 키체인 접근을 다시 요청할 수 있으며, 이 상황을 자동 승인하거나 실제 사용자 권한을 시험하지 않습니다.
+
+The ordinary DMG test opens the copied app and calculates offline without saving. A disposable CI build adds a test entry point for saving a synthetic chart, replacing the app with an identical signed copy, then reopening the chart in a new process with a temporary home and Keychain. This does not test consent prompts or a new build with a different ad hoc signature.
+
 # 초기 검증 기록 (2026-12-27)
 
 - Linux Python 3.12.16, 고정 의존성 설치 후 18개 unittest 통과, pip check 정상.

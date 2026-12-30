@@ -83,7 +83,7 @@ def include_notices(resources):
     shutil.copyfile(packager.locate_file(notice), folder / "PyInstaller-COPYING.txt")
 
 
-def freeze(work, release):
+def freeze(work, release, *, records_ci=False):
     # No recursion into a developer's project, Documents or Application Support.
     args = [
         sys.executable, "-I", "-B", "-m", "PyInstaller",
@@ -98,7 +98,16 @@ def freeze(work, release):
     ]
     for name in ASSETS:
         args.extend(["--add-data", f"{ROOT / 'mansecalendar' / name}:mansecalendar"])
-    run(*args, HERE / "launcher.py", cwd=work,
+    entry = HERE / "launcher.py"
+    if records_ci:
+        # Only this disposable executable can import the narrow Keychain fixture.
+        # Never freeze the test package or include this driver in a normal build.
+        fixture = work / "fixture"
+        fixture.mkdir()
+        shutil.copyfile(ROOT / "tests/mac_keychain.py", fixture / "fixture_keychain.py")
+        args.extend(["--paths", fixture])
+        entry = HERE / "records_smoke.py"
+    run(*args, entry, cwd=work,
         env=dict(os.environ, PYINSTALLER_CONFIG_DIR=str(work / "cache")))
     app = work / "output" / f"{APP}.app"
     contents = app / "Contents"
@@ -149,7 +158,7 @@ def audit(app):
     print("Bundle signature, links, CPU, assets and embedded libraries checked.", flush=True)
 
 
-def disk_image(work, app, name):
+def disk_image(work, app, name, *, records_ci=False):
     layout = work / "image"
     layout.mkdir()
     app.rename(layout / app.name)
@@ -167,30 +176,64 @@ def disk_image(work, app, name):
         if os.readlink(mount / "Applications") != "/Applications":
             raise RuntimeError("Incorrect Applications link.")
         run("ditto", mount / app.name, installed)
+        if records_ci:
+            replacement = work / "replacement" / app.name
+            replacement.parent.mkdir()
+            run("ditto", mount / app.name, replacement)
     finally:
         run("hdiutil", "detach", "-quiet", mount)
     audit(installed)
     home = work / "test-home"
     home.mkdir()
-    result = work / "smoke.log"
+    if records_ci:
+        launch(installed, home, "--ci-save", b"MOMO_SAVE_OK")
+        db = home / "Library/Application Support" / APP / "local_data/saju_records.sqlite3"
+        original = db.read_bytes()
+        if not original or any(marker in original for marker in ("합성 별빛".encode(), b"true_solar_zi23_v1")):
+            raise RuntimeError("Missing or unprotected synthetic record.")
+        # Same path, same ad-hoc signature. This does not test a new code identity.
+        installed.rename(work / "previous.app")
+        replacement.rename(installed)
+        audit(installed)
+        launch(installed, home, "--ci-recall", b"MOMO_RECALL_OK")
+        if db.read_bytes() != original:
+            raise RuntimeError("Recall modified the synthetic database.")
+        print("Aqua first save, exit, same-signed app recopy, fresh launch and read-only recall passed.")
+    else:
+        launch(installed, home, "--smoke-test", b"MOMO_OFFLINE_OK")
+        print("Mounted DMG, copied app, Aqua startup and offline calculation passed.")
+    return dmg
+
+
+def launch(installed, home, mode, success):
+    result = home.parent / (mode + ".log")
     result.touch()
     # LaunchServices may report success even if an app crashes. Require a
     # completion signal after the frozen GUI has rendered and closed cleanly.
     run("open", "-n", "-W", "-g", "--env", f"HOME={home}", "--env", "PATH=/usr/bin:/bin",
-        "--stdout", result, installed, "--args", "--smoke-test", cwd=home, timeout=90)
+        "--stdout", result, installed, "--args", mode, cwd=home, timeout=90)
     signals = result.read_bytes().splitlines()
-    if b"MOMO_OFFLINE_OK" not in signals:
+    if success not in signals:
         for line in signals:
             if line.startswith(b"Smoke test failed at launcher:"):
                 print(line.decode("ascii", errors="replace"))
-        raise RuntimeError("The installed app did not complete the offline smoke test.")
-    print("Mounted DMG, copied app, Aqua startup and offline calculation passed.")
-    return dmg
+        raise RuntimeError(f"Installed app smoke test failed: {mode}")
 
 
 def main():
     release = check_environment()
     name = f"{APP}-{release}-macOS-{CPU}.dmg"
+    if sys.argv[1:]:
+        if (sys.argv[1:] != ["--ci-records"] or os.environ.get("GITHUB_ACTIONS") != "true"
+                or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted"):
+            raise SystemExit("The record probe is restricted to disposable GitHub-hosted runners.")
+        from tests.mac_keychain import temporary_keychain
+        with temporary_keychain() as chain:
+            work = chain.parent.resolve() / "momo-records-ci"
+            work.mkdir(mode=0o700)
+            app = freeze(work, release, records_ci=True)
+            disk_image(work, app, name, records_ci=True)
+        return  # The fixture, app, DMG and test home never leave the temporary directory.
     dist = ROOT / "dist"
     if dist.is_symlink():
         raise SystemExit("Use an ordinary dist directory.")

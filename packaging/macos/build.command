@@ -11,7 +11,7 @@ if [[ "$(uname -s)" != Darwin || ! -x "$base" ]] ||
     echo 'https://www.python.org/downloads/release/python-31411/' >&2
     exit 1
 fi
-if [[ $# -gt 1 || ( $# -eq 1 && "$1" != --prepare ) ]]; then
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != --prepare && "$1" != --ci-records ) ]]; then
     echo 'Usage: bash packaging/macos/build.command [--prepare]' >&2
     exit 2
 fi
@@ -28,6 +28,6 @@ py="$venv/bin/python"
 "$py" -I -m pip --isolated --disable-pip-version-check install --only-binary=:all: \
     --require-hashes -r packaging/macos/requirements.txt
 "$py" -I -m pip --isolated --disable-pip-version-check check
-[[ $# -eq 0 ]] || exit 0
+[[ "${1:-}" != --prepare ]] || exit 0
 echo '앱과 디스크 이미지를 만듭니다. Building the app and disk image…'
-"$py" -I -B packaging/macos/build.py
+"$py" -I -B packaging/macos/build.py "$@"

@@ -195,6 +195,7 @@ class App:
         self.key_label = tk.StringVar()
         self.revision = 0
         self.pending = self.luck = self.explorer = None
+        self._align_chart = False
         self.executor = ThreadPoolExecutor(max_workers=1)
         self.date = tk.StringVar()
         self.time = tk.StringVar()
@@ -612,15 +613,23 @@ class App:
             messagebox.showerror("조회 오류", "기록을 읽을 수 없습니다. DB 형식과 손상 여부를 확인하세요.",
                                  parent=self.root)
 
+    def _chart_offset(self):
+        return max(0, self.natal.bar.winfo_rooty() - self.p2.master.winfo_rooty() - 2)
+
     def show_charts(self):
         """Align the first title without scrolling past warnings on initial recall."""
         if self.page != 4 or self.natal is None:
             return
         self.root.update_idletasks()
-        outer = self.p2.master
-        top = self.natal.bar.winfo_rooty() - outer.winfo_rooty()
-        self.view.yview_moveto(max(0, top - 2) / outer.winfo_height())
         self.natal.view.focus_set()
+        if mac_ui:
+            # On a tall Aqua window the remaining content can be shorter than
+            # the viewport. Give the explicit jump enough room to align.
+            self._align_chart = True
+            self.layout()
+            self.root.update_idletasks()
+        region = self.view.tk.splitlist(self.view.cget("scrollregion"))
+        self.view.yview_moveto(self._chart_offset() / max(1, int(region[3])))
 
     def changed(self, *_):
         self.revision += 1
@@ -709,6 +718,8 @@ class App:
         left, _, right, h = self.view.bbox(self.window)
         w = right - left
         self.view.coords(self.window, max(0, (width-w)//2), 0)
+        if self._align_chart and self.page == 4 and self.natal is not None:
+            h = max(h, self._chart_offset() + height)
         self.view.configure(scrollregion=(0, 0, max(width, w), max(height, h)))
         if h > height:
             self.vertical.grid(row=1, column=1, sticky="ns")
@@ -858,8 +869,9 @@ class App:
         self.actions = ttk.Frame(output)
         location = {True: "사용자 앱 데이터 / LocalState", False: "앱 폴더"}.get(self.records.msix)
         if mac_ui and location:
-            location = mac_ui.LOCATION
-        label = f"저장 위치  ·  {location} / local_data/saju_records.sqlite3" if location else "저장 위치 확인 불가"
+            label = f"저장 위치  ·  {mac_ui.LOCATION}/local_data/saju_records.sqlite3"
+        else:
+            label = f"저장 위치  ·  {location} / local_data/saju_records.sqlite3" if location else "저장 위치 확인 불가"
         ttk.Label(self.actions, text=label,
                   font=(self.family, 10), foreground=MUTED, wraplength=self.width-50).pack(anchor="w")
         self.save_btn = ttk.Button(self.actions, text="만세력 저장", style="Primary.TButton",
@@ -878,6 +890,7 @@ class App:
         self.output.pack(side="left", fill="both", expand=True)
 
     def render(self, result=None, charts=None):
+        self._align_chart = False
         for child in self.charts.winfo_children():
             child.destroy()
         self.natal = self.luck = self.explorer = None
