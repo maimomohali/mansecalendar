@@ -7,7 +7,7 @@
 | astronomy-engine | 2.1.19, Don Cross | [MIT](https://github.com/cosinekitty/astronomy/blob/master/LICENSE) |
 | korean-lunar-calendar | 0.4.0, Jinil Lee | [MIT, 프로젝트](https://github.com/usingsky/korean_lunar_calendar_py) |
 | tzdata | 2026.6, Python tzdata maintainers | Apache-2.0 (배포 패키지 LICENSE), [프로젝트](https://github.com/python/tzdata), IANA TZDB 데이터 별도 public-domain notice |
-| Python / Tcl/Tk | 빌드 관리자는 사용자 동의 시 공식 ZIP을 로컬에 준비, 직접 빌드하는 EXE·MSI와 스토어용 MSIX에는 CPython 3.13.17과 Tcl/Tk 포함 | [Python 라이선스](https://docs.python.org/3/license.html), [Tcl/Tk 라이선스](https://www.tcl-lang.org/software/tcltk/license.html) |
+| Python / Tcl/Tk | 빌드 관리자는 사용자 동의 시 공식 ZIP을 로컬에 준비, 직접 빌드하는 EXE·MSI와 스토어용 MSIX에는 CPython 3.14.11과 Tcl/Tk 포함 | [Python 라이선스](https://docs.python.org/3/license.html), [Tcl/Tk 라이선스](https://www.tcl-lang.org/software/tcltk/license.html) |
 | GeoNames | KR.zip, 2026-12-27 snapshot | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [공식 데이터 제공 및 상업 사용 허용 안내](https://www.geonames.org/export/) |
 | KASI 음양력 정보 | data.go.kr 서비스 15012679 | [이용허락범위 제한 없음, 무료](https://www.data.go.kr/data/15012679/openapi.do). 개별 키, 이용 조건·트래픽 준수 |
 
@@ -63,4 +63,8 @@ GitHub에서는 [소스 코드와 배치 파일](https://github.com/maimomohali/
 
 ## Windows 빌드 관리자
 
-빌드 관리자와 화면 안내는 자체 제작했습니다. [공식 CPython 3.13.17 x64](https://www.python.org/downloads/release/python-31317/)와 기존 패키지 목록을 그대로 사용합니다. 동자 이미지는 앱과 같은 원본을 사용했습니다. 실행 폴더를 만들 때도 MSI와 동일한 구성품 고지와 라이선스 원문을 포함합니다. 빌드용 Python 환경과 테스트 결과는 GitHub에 배포하지 않습니다.
+빌드 관리자와 화면 안내는 자체 제작했습니다. [공식 CPython 3.14.11 x64](https://www.python.org/downloads/release/python-31411/)와 기존 패키지 목록을 그대로 사용합니다. 동자 이미지는 앱과 같은 원본을 사용했습니다. 실행 폴더를 만들 때도 MSI와 동일한 구성품 고지와 라이선스 원문을 포함합니다. 빌드용 Python 환경과 테스트 결과는 GitHub에 배포하지 않습니다.
+
+## v0.5.2 Windows 런타임 보안 업데이트
+
+[CPython 3.14.11 Windows x64 공식 릴리스 매니페스트](https://www.python.org/ftp/python/3.14.11/windows-3.14.11.json)에 고정된 ZIP SHA-256을 확인해 사용합니다. TLS·XML 관련 [CPython 보안 수정](https://www.python.org/downloads/release/python-31318/)이 포함된 후속 유지보수 계열로 옮기며 OpenSSL 3.5.10, Expat 2.11.0, Tcl/Tk 9.0.5 및 새 구성품별 고지 원문을 확인합니다. 앱 자체의 MIT 및 지명 데이터 CC BY 4.0 조건은 유지합니다. [Windows 구성품 고지](docs/WINDOWS_NOTICES.md) 참조. Pillow 13.0.0은 빌드 전용이며 PNG만 처리하고 ImageMath를 사용하지 않습니다. 사용자 환경이나 개인정보 처리 경로, 계산 엔진은 바꾸지 않습니다.

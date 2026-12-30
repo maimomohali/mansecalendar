@@ -1,6 +1,6 @@
 # 소스를 고쳐 Windows 11 x64 설치 파일 만들기
 
-v0.5.1 소스에서 홈 화면 문구를 바꾸고, 변경한 앱을 설치할 수 있는 `MomoManseCalendar-Setup-0.5.1.msi` 한 개를 만듭니다. GitHub에서는 빌드된 설치 파일을 제공하지 않습니다. 소스판만 실행하려면 [Python 환경 안내](PYTHON_SETUP.md)와 [`install_python_env.bat`](../install_python_env.bat)을 사용하세요.
+v0.5.2 소스에서 홈 화면 문구를 바꾸고, 변경한 앱을 설치할 수 있는 `MomoManseCalendar-Setup-0.5.2.msi` 한 개를 만듭니다. GitHub에서는 빌드된 설치 파일을 제공하지 않습니다. 소스판만 실행하려면 [Python 환경 안내](PYTHON_SETUP.md)와 [`install_python_env.bat`](../install_python_env.bat)을 사용하세요.
 
 이 문서는 내 PC에서 MSI를 직접 만드는 절차입니다. [Microsoft Store판 MSIX 빌드 안내](STORE_BUILD.md)는 별도로 제공합니다.
 
@@ -10,7 +10,7 @@ v0.5.1 소스에서 홈 화면 문구를 바꾸고, 변경한 앱을 설치할 �
 
 빌드 관리자와 시작 안내는 Windows 사용자 표시 언어가 한국어일 때 한국어로, 나머지 경우에는 영어로 표시됩니다. 영어 화면에서는 **Build MSI in one step → Open output folder**를 사용하세요. [영어판 화면과 사용법](../README.en.md#build-manager)도 볼 수 있습니다. 언어와 관계없이 빌드하는 앱과 테스트 중 열리는 만세력 창은 한국어입니다.
 
-빌드 관리자는 호환되는 Python을 찾지 못하면 사용자의 동의를 받아 [공식 CPython ZIP](https://www.python.org/ftp/python/3.13.17/python-3.13.17-amd64.zip)을 내려받습니다. 기존 Windows CI와 같은 SHA-256을 확인한 뒤 이 프로젝트의 `.venv-runtime`에만 풉니다. 다른 라이브러리는 `.venv-build`에 설치합니다. 실행 파일을 만들 때 PyInstaller가 Python과 필요한 자료를 모으고, MSI를 만들 때 python-msilib가 그 결과에 설치 및 바로가기 정보를 더합니다.
+빌드 관리자는 호환되는 Python을 찾지 못하면 사용자의 동의를 받아 [공식 CPython ZIP](https://www.python.org/ftp/python/3.14.11/python-3.14.11-amd64.zip)을 내려받습니다. [공식 릴리스 매니페스트](https://www.python.org/ftp/python/3.14.11/windows-3.14.11.json)의 Windows x64 SHA-256을 확인한 뒤 이 프로젝트의 `.venv-runtime-31411`에만 풉니다. 다른 라이브러리는 `.venv-build-31411`에 설치합니다. 실행 파일을 만들 때 PyInstaller가 Python과 필요한 자료를 모으고, MSI를 만들 때 python-msilib가 그 결과에 설치 및 바로가기 정보를 더합니다.
 
 | 멈춘 단계 | 해결 방법 |
 |---|---|
@@ -19,23 +19,25 @@ v0.5.1 소스에서 홈 화면 문구를 바꾸고, 변경한 앱을 설치할 �
 | 테스트 | 아래 2절에서 해당 명령을 따로 실행해 수정한 코드를 확인하세요. 개인정보나 키가 포함된 출력은 공개하지 마세요. |
 | EXE·MSI 빌드 | 이전 설치 프로그램 창을 닫고 디스크 여유 공간을 확인하세요. 실패 후에는 예전 파일을 새 결과로 사용하지 마세요. |
 
+v0.5.2에서는 `.venv-runtime-31411`과 `.venv-build-31411`로 새 환경을 준비합니다. 이전 버전의 `.venv-runtime` 및 `.venv-build` 폴더는 자동 삭제하거나 덮어쓰지 않습니다. 이전에 직접 만든 `.venv`를 재사용하는 경우 반드시 해당 Python 버전을 확인하세요.
+
 ## 명령 프롬프트로 직접 빌드하기
 
-빌드 관리자에서 이미 **개발환경 구성**에 성공했다면 새 명령 프롬프트에서 `.venv-build\Scripts\activate.bat`을 실행하고 2절부터 시작하세요. 직접 별도 환경을 만드는 경우에만 1절의 `.venv`를 사용하세요.
+빌드 관리자에서 이미 **개발환경 구성**에 성공했다면 새 명령 프롬프트에서 `.venv-build-31411\Scripts\activate.bat`을 실행하고 2절부터 시작하세요. 직접 별도 환경을 만드는 경우에만 1절의 `.venv`를 사용하세요.
 
 ## 1. 연습용 소스와 Python 준비하기
 
-1. 실제 명식이나 인증키가 없는 별도의 Windows 11 x64 환경에서 연습하세요. 설치 전 상태로 되돌릴 수 있는 가상 머신을 권합니다. [공식 저장소 `main`](https://github.com/maimomohali/mansecalendar/tree/main)에서 **Code → Download ZIP**을 선택하고 새 폴더에 풉니다. [버전 정보](../mansecalendar/__init__.py)에서 `0.5.1`을 확인하세요.
-2. [공식 Python 3.13.17](https://www.python.org/downloads/release/python-31317/)에서 **Windows installer (64-bit)** 를 받아 설치합니다. `pip`, `tcl/tk and IDLE`, Python 실행기(`py`)를 포함하세요. 소스를 실행할 때보다 설치 파일을 만들 때 Python 버전 조건이 더 엄격합니다.
+1. 실제 명식이나 인증키가 없는 별도의 Windows 11 x64 환경에서 연습하세요. 설치 전 상태로 되돌릴 수 있는 가상 머신을 권합니다. [공식 저장소 `main`](https://github.com/maimomohali/mansecalendar/tree/main)에서 **Code → Download ZIP**을 선택하고 새 폴더에 풉니다. [버전 정보](../mansecalendar/__init__.py)에서 `0.5.2`를 확인하세요.
+2. [공식 Python 3.14.11](https://www.python.org/downloads/release/python-31411/)에서 **Windows installer (64-bit)** 를 받아 설치합니다. `pip`, `tcl/tk and IDLE`, Python 실행기(`py`)를 포함하세요. 소스를 실행할 때보다 설치 파일을 만들 때 Python 버전 조건이 더 엄격합니다.
 3. 파일 탐색기에서 `requirements-windows-build.txt`와 `mansecalendar`가 함께 보이는 소스 폴더를 엽니다. 주소 표시줄에 `cmd`를 입력하고 Enter를 누릅니다. 아래 명령은 모두 이 **명령 프롬프트**에서 한 줄씩 실행하세요. 오류가 나면 다음 단계로 넘어가지 마세요.
 
 ```bat
-py -3.13 -m venv .venv
+py -3.14 -m venv .venv
 .venv\Scripts\activate.bat
 python -c "import sys, tkinter; print(sys.version, 'Tk', tkinter.TkVersion, 'venv', sys.prefix != sys.base_prefix)"
 ```
 
-출력에서 `3.13.17`, `64 bit (AMD64)`, Tk 버전과 `venv True`를 확인합니다. 명령 창을 다시 열었다면 같은 폴더에서 활성화 명령만 다시 실행하세요.
+출력에서 `3.14.11`, `64 bit (AMD64)`, Tk 9.0과 `venv True`를 확인합니다. 명령 창을 다시 열었다면 같은 폴더에서 활성화 명령만 다시 실행하세요.
 
 ```bat
 python -m pip install --require-hashes --only-binary=:all: -r requirements-windows-build.txt
@@ -74,7 +76,7 @@ python -m tests.windows_privacy_flow
 python -m scripts.windows_build
 ```
 
-빌드가 끝나면 명령 프롬프트에 새 파일의 SHA-256 확인값이 표시됩니다. `dist\MomoManseCalendar-Setup-0.5.1.msi` 한 개로 설치할 수 있습니다. 설치할 PC에는 Python이나 빌드 도구가 필요하지 않습니다.
+빌드가 끝나면 명령 프롬프트에 새 파일의 SHA-256 확인값이 표시됩니다. `dist\MomoManseCalendar-Setup-0.5.2.msi` 한 개로 설치할 수 있습니다. 설치할 PC에는 Python이나 빌드 도구가 필요하지 않습니다.
 
 | 살펴볼 파일 | 하는 일 |
 | --- | --- |

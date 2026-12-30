@@ -10,6 +10,8 @@ import shutil
 import subprocess
 import sys
 import sysconfig
+import ssl
+import pyexpat
 from tempfile import TemporaryDirectory
 
 from mansecalendar import __version__ as VERSION
@@ -25,14 +27,21 @@ LICENSES = (
     "tzdata-LICENSE_APACHE",
     "CPython-NOTICES.rst", "Expat-COPYING", "libmpdec-COPYRIGHT.txt",
     "OpenSSL-LICENSE.txt", "zlib-LICENSE", "xz-COPYING",
+    "zlib-ng-LICENSE.md", "tcl-zlib-LICENSE", "libtommath-LICENSE", "zstd-LICENSE",
+    "PyInstaller-zlib-LICENSE", "HACL-LICENSE.txt",
 )
 
 
 def check_environment():
     # The Windows CI host can also be Windows Server with the x64 toolchain.
     if (sys.prefix == sys.base_prefix or sys.platform != "win32" or sysconfig.get_platform() != "win-amd64"
-            or sys.implementation.name != "cpython" or sys.version_info[:3] != (3, 13, 17)):
-        raise SystemExit("Use Windows x64 with CPython 3.13.17.")
+            or sys.implementation.name != "cpython" or sys.version_info[:3] != (3, 14, 11)):
+        raise SystemExit("Use Windows x64 with CPython 3.14.11.")
+    # The exact patch-level libraries are verified independently of the interpreter label.
+    import tkinter
+    if (ssl.OPENSSL_VERSION.split()[1] != "3.5.10" or pyexpat.EXPAT_VERSION != "expat_2.11.0"
+            or tkinter.TclVersion != 9.0 or tkinter.TkVersion != 9.0):
+        raise SystemExit("Unexpected bundled TLS, XML or Tcl/Tk runtime.")
     lock = (ROOT / "requirements-windows-build.txt").read_text(encoding="ascii")
     for line in lock.splitlines():
         if line and not line.startswith(("#", "--")):
@@ -69,9 +78,13 @@ def freeze_environment(work: Path) -> dict[str, str]:
     base = Path(sys.base_prefix)
     windows = Path(os.environ["SystemRoot"])
     search = (base, base / "DLLs", windows / "System32", windows)
+    env = dict(os.environ)
+    # The Python 3.14 Windows Tcl/Tk 9 DLLs embed their own library archives.
+    # Never inherit an unrelated Tcl 8.6 installation or user Tcl package path.
+    for key in ("TCL_LIBRARY", "TK_LIBRARY", "TCLLIBPATH"):
+        env.pop(key, None)
     return dict(
-        os.environ, PATH=os.pathsep.join(map(str, search)),
-        TCL_LIBRARY=str(base / "tcl" / "tcl8.6"), TK_LIBRARY=str(base / "tcl" / "tk8.6"),
+        env, PATH=os.pathsep.join(map(str, search)),
         PYI_LOG_LEVEL="ERROR", PYINSTALLER_CONFIG_DIR=str(work / "cache"),
         TEMP=str(work), TMP=str(work),
     )
@@ -97,7 +110,7 @@ def freeze(work: Path) -> tuple[Path, Path]:
         raise ValueError("Use an empty temporary build directory.")
     icon = work / f"{APP}.ico"
     sizes = [(size, size) for size in (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)]
-    with Image.open(ROOT / "mansecalendar" / "momo.png") as art:
+    with Image.open(ROOT / "mansecalendar" / "momo.png", formats=("PNG",)) as art:
         art.convert("RGBA").save(icon, sizes=sizes)
     properties = work / "version.txt"
     write_version(properties)
@@ -119,7 +132,8 @@ def freeze(work: Path) -> tuple[Path, Path]:
     app = work / "output" / APP
     internal = app / "_internal"
     required = (
-        "python313.dll", "_tkinter.pyd", "_tcl_data/init.tcl", "_tk_data/tk.tcl",
+        "python314.dll", "_tkinter.pyd", "tcl90.dll", "tcl9tk90.dll",
+        "libtommath.dll", "zlib1.dll",
         "_sqlite3.pyd", "sqlite3.dll", "_ssl.pyd", "libssl-3.dll", "libcrypto-3.dll",
         "tzdata/zoneinfo/Asia/Seoul", *(f"mansecalendar/{name}" for name in RESOURCES),
     )

@@ -1,5 +1,7 @@
 """Windowed entry point. Never display a traceback or pass arguments to the CLI."""
 import ctypes
+import os
+import sys
 
 
 def show_error(message):
@@ -13,6 +15,10 @@ def callback_error(_kind, _exception, _traceback):
 
 def main():
     try:
+        if getattr(sys, "frozen", False):
+            # Tcl/Tk 9 uses the library archives embedded in the bundled DLLs.
+            for key in ("TCL_LIBRARY", "TK_LIBRARY", "TCLLIBPATH"):
+                os.environ.pop(key, None)
         from mansecalendar.gui import run
         run(on_callback_error=callback_error)
     except Exception:

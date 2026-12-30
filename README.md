@@ -14,7 +14,9 @@
 
 출생 당시의 **시계 시각을 그대로 입력**하세요. 실제 경계는 날짜와 출생지 경도에 따라 달라지므로 서울의 이 예시가 항상 적용되는 것은 아닙니다. 다른 명리 유파의 시간 기준과도 결과가 다를 수 있습니다.
 
-**Windows 11 x64 · 무료 · 앱 v0.5.1**
+**Windows 11 x64 · 무료 · 앱 v0.5.2**
+
+v0.5.2는 Windows 배포용 Python 런타임을 보안 패치가 적용된 3.14.11 x64로 올렸습니다. 계산 방식과 명식 DB 형식은 그대로입니다. 기존 빌드 환경은 보존하며 새 환경을 따로 준비합니다.
 
 이전 버전과 달라진 기능, 업데이트 전 주의사항과 관련 커밋은 [버전별 변경 이력](Versionhistory.md)에서 확인하세요.
 
@@ -54,9 +56,11 @@ git clone --branch main https://github.com/maimomohali/mansecalendar.git
 만세력 앱과 CLI의 안내는 계속 한국어로 표시됩니다. 테스트 중 열리는 만세력 창도 한국어입니다. Windows 기본 대화상자의 버튼은 시스템 언어로 표시됩니다.
 
 1. [`Build_Manager.bat`](Build_Manager.bat)을 **더블클릭**합니다. Visual Studio, C++ 컴파일러, 관리자 권한은 필요하지 않습니다.
-2. 빌드에 맞는 Python이 없으면 다운로드 확인창이 열립니다. 다운로드에 동의하면 python.org에서 CPython 3.13.17 x64를 받아 SHA-256을 확인한 뒤 이 폴더 안의 `.venv-runtime`에 준비합니다. 기존 Python이나 시스템 설정을 바꾸지 않습니다.
+2. 빌드에 맞는 Python이 없으면 다운로드 확인창이 열립니다. 다운로드에 동의하면 python.org에서 CPython 3.14.11 x64를 받아 SHA-256을 확인한 뒤 이 폴더 안의 `.venv-runtime-31411`에 준비합니다. 기존 Python이나 시스템 설정을 바꾸지 않습니다.
 3. **한 번에 MSI 만들기**(Build MSI in one step)를 클릭하세요. 필요한 패키지를 설치하고, 테스트가 통과하면 설치 파일을 만듭니다. 첫 구성에는 인터넷이 필요합니다. 테스트 중 나타나는 만세력 창은 자동으로 닫힙니다.
-4. 빌드가 완료되면 **결과 폴더 열기**(Open output folder)를 누르세요. `dist` 폴더의 **`MomoManseCalendar-Setup-0.5.1.msi`**가 설치 파일입니다. 빌드만으로 앱이 설치되지는 않습니다. 설치하기 전에 [파일과 보안 경고](#파일-확인과-보안-경고)를 확인하세요.
+4. 빌드가 완료되면 **결과 폴더 열기**(Open output folder)를 누르세요. `dist` 폴더의 **`MomoManseCalendar-Setup-0.5.2.msi`**가 설치 파일입니다. 빌드만으로 앱이 설치되지는 않습니다. 설치하기 전에 [파일과 보안 경고](#파일-확인과-보안-경고)를 확인하세요.
+
+아래 화면은 이전 v0.5.1의 예시이며 새 빌드 관리자의 Python 버전과 환경 폴더 표시는 다릅니다.
 
 ![모모의 만세력 빌드 관리자에서 한 번에 MSI 만들기와 단계별 작업 버튼이 보이는 화면](docs/build-manager.png)
 
@@ -64,7 +68,7 @@ git clone --branch main https://github.com/maimomohali/mansecalendar.git
 
 | 한국어 버튼 | 영어 버튼 | 언제 사용하나요? |
 |---|---|---|
-| **개발환경 구성** | Set up environment | 처음 소스를 실행하거나 필요한 패키지가 바뀌었을 때 사용합니다. 빌드 전용 폴더 `.venv-build`에 필요한 버전을 준비합니다. |
+| **개발환경 구성** | Set up environment | 처음 소스를 실행하거나 필요한 패키지가 바뀌었을 때 사용합니다. 빌드 전용 폴더 `.venv-build-31411`에 필요한 버전을 준비합니다. |
 | **Python 소스 실행** | Run Python source | 방금 수정한 코드를 바로 실행합니다. 만세력 창을 닫으면 다음 작업을 할 수 있습니다. |
 | **전체 테스트** | Run all tests | 가상의 생년월일로 계산, 화면 이동, 암호화 저장과 조회 등을 확인합니다. 설치 파일은 만들지 않습니다. |
 | **EXE 빌드** | Build EXE | 테스트 후 설치 없이 실행할 수 있는 폴더를 만듭니다. `dist\MomoManseCalendar\MomoManseCalendar.exe`를 실행하세요. |
@@ -99,7 +103,7 @@ git clone --branch main https://github.com/maimomohali/mansecalendar.git
 2. 파일을 다른 PC로 복사했다면 복사본이 있는 폴더에서 PowerShell을 열고 다음 [Get-FileHash](https://learn.microsoft.com/ko-kr/powershell/module/microsoft.powershell.utility/get-filehash) 명령을 실행하세요.
 
    ```powershell
-   (Get-FileHash -LiteralPath '.\MomoManseCalendar-Setup-0.5.1.msi' -Algorithm SHA256).Hash
+   (Get-FileHash -LiteralPath '.\MomoManseCalendar-Setup-0.5.2.msi' -Algorithm SHA256).Hash
    ```
 
 3. 빌드 직후 표시된 SHA-256과 복사본의 값이 다르면 설치를 중단하세요. 같은 소스로 다시 빌드해도 값은 달라질 수 있습니다. **이 확인은 복사 전후의 파일이 같은지 비교하는 용도입니다.** 게시자의 신원이나 파일의 안전성을 보증하지 않습니다.
@@ -242,7 +246,7 @@ py -3 -m venv .venv
 
 ## CLI(자동화 연동)
 
-아래 예시는 소스판 환경 `.venv`를 사용합니다. 빌드 관리자만 사용했다면 `.venv`를 `.venv-build`로 바꿔 실행하세요. Windows 설치판은 GUI용입니다. 모든 예시는 합성 명식이며 출력은 UTF-8 JSON입니다. 외부 비교 없이 시험하려면 `--verify off`를 사용하세요.
+아래 예시는 소스판 환경 `.venv`를 사용합니다. 빌드 관리자만 사용했다면 `.venv`를 `.venv-build-31411`로 바꿔 실행하세요. Windows 설치판은 GUI용입니다. 모든 예시는 합성 명식이며 출력은 UTF-8 JSON입니다. 외부 비교 없이 시험하려면 `--verify off`를 사용하세요.
 
 ```powershell
 .\.venv\Scripts\python.exe -m mansecalendar --search-place "경기도 화성시 향남읍"

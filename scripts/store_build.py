@@ -13,7 +13,7 @@ import zipfile
 from scripts.windows_build import APP, ROOT, TITLE, freeze, include_notices
 
 # Store package versions require a nonzero major and reserve the last part for Store.
-PACKAGE_VERSION = "1.0.0.0"
+PACKAGE_VERSION = "1.0.1.0"
 STORE_FIELDS = ("MOMO_STORE_IDENTITY", "MOMO_STORE_PUBLISHER", "MOMO_STORE_PUBLISHER_DISPLAY_NAME")
 DESCRIPTION = "한국 출생자의 원국과 대운을 계산하고 저장한 명식에서 세운과 절운을 비교합니다."
 FOUNDATION = "http://schemas.microsoft.com/appx/manifest/foundation/windows10"
@@ -71,7 +71,7 @@ def write_logos(app: Path):
 
     folder = app / "Assets"
     folder.mkdir()
-    with Image.open(ROOT / "mansecalendar" / "momo.png") as image:
+    with Image.open(ROOT / "mansecalendar" / "momo.png", formats=("PNG",)) as image:
         original = image.convert("RGBA")
         for name, size in LOGOS.items():
             logo = ImageOps.pad(original, (size, size), method=Image.Resampling.LANCZOS,

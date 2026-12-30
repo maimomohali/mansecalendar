@@ -4,13 +4,25 @@
 
 [v0.5 설치와 보안](#v05) · [v0.4 연동 표](#v04) · [v0.3 저장과 검색](#v03) · [v0.2 입력과 계산](#v02) · [v0.1 첫 계산기](#v01)
 
-**현재 앱과 소스 버전은 [v0.5.1](mansecalendar/__init__.py)입니다.** 버전별로 사용자가 체감할 변화와 업데이트 전에 알아둘 점을 정리했습니다. 날짜는 한국 시각(KST) 기준으로, `main`에 반영한 날을 사용합니다. 별도 배포한 v0.5.0은 태그 기준입니다. 같은 버전에서 도구와 문서만 바뀐 경우도 해당 버전 아래에 기록합니다.
+**현재 앱과 소스 버전은 [v0.5.2](mansecalendar/__init__.py)입니다.** 버전별로 사용자가 체감할 변화와 업데이트 전에 알아둘 점을 정리했습니다. 날짜는 한국 시각(KST) 기준으로, `main`에 반영한 날을 사용합니다. 별도 배포한 v0.5.0은 태그 기준입니다. 같은 버전에서 도구와 문서만 바뀐 경우도 해당 버전 아래에 기록합니다.
 
-**Current app and source · v0.5.1**
+**Current app and source · v0.5.2**
 
 Dates use Korea Standard Time. Entries include updates to developer tools and documentation that kept the same app version. A version here does not necessarily have a GitHub release or a Store listing.
 
 <a id="v05"></a>
+
+## v0.5.2 · 2026-12-30
+
+**Windows 보안 런타임 갱신 / Windows security runtime update**
+
+- Python 3.13.17에서 공식 CPython 3.14.11 x64로 갱신합니다. OpenSSL 3.5.10, Expat 2.11.0, Tcl/Tk 9.0.5와 새 구성품 고지를 확인하고, 빌드용 패키지의 Python 3.14 wheel 해시를 고정합니다.
+- 빌드 관리자는 `.venv-runtime-31411` 및 `.venv-build-31411`을 사용합니다. 기존 환경과 DB는 건드리지 않으며, 앱 버전은 0.5.2, 다음 제출용 MSIX 버전은 1.0.1.0입니다. Store 인증·게시가 실제로 완료됐다는 의미는 아닙니다.
+- Pillow는 실행판에서 제외하고 신뢰하는 프로젝트 PNG만 빌드에 사용합니다. 계산 규칙·DB 형식·DPAPI 암호화는 변경하지 않습니다. [출처 및 라이선스](NOTICE.md) · [Windows 구성품](docs/WINDOWS_NOTICES.md).
+
+Updated the bundled Windows runtime to CPython 3.14.11 x64, including newer TLS and XML libraries and Tcl/Tk 9.0.5. Build Manager uses new isolated environments and retains previous ones. App version 0.5.2; Store submission package 1.0.1.0, not a publication claim. The database format and calculation rules remain unchanged.
+
+[`5d7beca`](https://github.com/maimomohali/mansecalendar/commit/5d7beca6bdcd4533c8236d29bc2f2aa53e839e5b)
 
 ## v0.5.1 · 2026-12-28
 

@@ -1,6 +1,7 @@
 """Test the desktop build outputs without PyInstaller, MSI tools or user files."""
 from contextlib import redirect_stdout
 import hashlib
+import os
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -43,6 +44,14 @@ class WindowsOutputs(unittest.TestCase):
         self.assertTrue((app / "NOTICE.md").is_file())
         self.assertNotEqual(msi, self.msi)
         msi.write_bytes(b"synthetic installer")
+
+    def test_freeze_environment_ignores_unrelated_tcl_paths(self):
+        with patch.dict(os.environ, {"SystemRoot": "C:/Windows", "TCL_LIBRARY": "private-tcl",
+                                      "TK_LIBRARY": "private-tk", "TCLLIBPATH": "private-packages"}):
+            env = build.freeze_environment(self.dist)
+            for variable in ("TCL_LIBRARY", "TK_LIBRARY", "TCLLIBPATH"):
+                self.assertNotIn(variable, env)
+                self.assertIn(variable, os.environ)
 
     def test_rebuild_exports_complete_folders_without_touching_old_files(self):
         build.main(["--exe"])

@@ -12,7 +12,7 @@ import sysconfig
 from scripts.build_text import tr
 from scripts.windows_build import APP, ROOT, VERSION
 
-ENV = ROOT / ".venv-build"
+ENV = ROOT / ".venv-build-31411"
 PYTHON = ENV / "Scripts" / "python.exe"
 MARKER = ENV / ".momo-build"
 DIST = ROOT / "dist"
@@ -36,7 +36,7 @@ class BuildError(Exception):
 
 
 def supported():
-    return (sys.implementation.name == "cpython" and sys.version_info[:3] == (3, 13, 17)
+    return (sys.implementation.name == "cpython" and sys.version_info[:3] == (3, 14, 11)
             and sysconfig.get_platform() == "win-amd64")
 
 
@@ -130,7 +130,7 @@ def step(label):
         command("-I", "-m", "venv", str(ENV), program=sys.executable, hint="repair")
     if label in ("venv", "versions"):
         command("-I", "-c", "import sys,pathlib,tkinter,pip; "
-                "p=pathlib.Path('.venv-build'); "
+                "p=pathlib.Path('.venv-build-31411'); "
                 "sys.exit(sys.prefix==sys.base_prefix or not p.samefile(sys.prefix))", hint="repair")
         if label == "venv":
             return ""

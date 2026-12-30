@@ -1,14 +1,14 @@
 # Windows에서 모모의 만세력 소스판 실행하기
 
-설치 파일을 만들거나 소스 실행과 테스트를 한 창에서 하려면 [빌드 관리자](../README.md#windows-설치-및-실행)를 사용하세요. 빌드 관리자가 준비하는 `.venv-build`와 아래 소스 실행용 `.venv`는 별개의 환경입니다.
+설치 파일을 만들거나 소스 실행과 테스트를 한 창에서 하려면 [빌드 관리자](../README.md#windows-설치-및-실행)를 사용하세요. 빌드 관리자가 준비하는 `.venv-build-31411`와 아래 소스 실행용 `.venv`는 별개의 환경입니다.
 
 처음 한 번은 Python과 앱 전용 환경을 준비합니다. 그다음부터는 **`run_gui.bat`만 더블클릭**하세요. 이 안내는 GitHub의 Python 소스판을 대상으로 합니다.
 
 ## 1. Python 3.12 이상 준비하기
 
-1. Windows에서 **시작 → 명령 프롬프트**를 열고 `py -3 --version`을 입력합니다. `py`가 없다면 `python --version`으로 확인하세요. 이미 Python 3.12 이상과 Tcl/Tk가 설치되어 있다면 2단계로 이동합니다.
-2. 준비되어 있지 않다면 [Python 공식 Windows 다운로드](https://www.python.org/downloads/windows/)에서 설치 방법 하나를 선택하세요. Windows 11 x64에서 처음 실습할 때는 Python 3.13 계열을 권합니다.
-   - **Python install manager**를 설치했다면 새 명령 프롬프트에서 `py install 3.13`을 실행합니다.
+1. Windows에서 **시작 → 명령 프롬프트**를 열고 `py -3 --version`을 입력합니다. `py`가 없다면 `python --version`으로 확인하세요. 이미 Python 3.12 이상과 Tcl/Tk가 설치되어 있다면 사용 가능하지만, 해당 계열의 최신 보안 패치가 적용되어 있는지 확인하세요.
+2. 준비되어 있지 않다면 [Python 공식 Windows 다운로드](https://www.python.org/downloads/windows/)에서 설치 방법 하나를 선택하세요. Windows 11 x64에서는 보안 업데이트가 적용된 Python 3.14.11 이상 최신 3.14 계열을 권합니다.
+   - **Python install manager**를 설치했다면 새 명령 프롬프트에서 `py install 3.14`을 실행합니다.
    - **Windows installer (64-bit)** 를 이용한다면 현재 사용자용으로 `pip`, `tcl/tk and IDLE`, Python 실행기(`py`)를 포함해 설치하세요. 임베디드 패키지는 이 실습에 필요한 구성품이 빠져 있습니다.
 3. 명령 프롬프트를 새로 열고 `py -3 -m tkinter` 또는 `python -m tkinter`를 실행합니다. 작은 Tk 창이 뜨면 닫으세요. [Python 공식 Windows 안내](https://docs.python.org/3/using/windows.html)
 
