@@ -58,6 +58,19 @@ class MacInterface(unittest.TestCase):
             self.assertIn("선택됨", label)
             self.assertNotIn("synthetic.external", label)
 
+    def test_mac_chart_focus_preserves_requested_title_position(self):
+        # Aqua can send FocusIn with the old screen coordinates immediately
+        # after the canvas has moved. A relative reveal would overscroll.
+        app = Mock(page=4, _align_chart=True)
+        app.natal.view.winfo_toplevel.return_value = app.root
+        app.natal.view.winfo_rooty.return_value = 507
+        app.natal.view.winfo_height.return_value = 214
+        app.view.winfo_height.return_value = 605
+        app.view.winfo_rooty.return_value = 0
+        gui.App.reveal(app, Mock(widget=app.natal.view))
+        app._scroll_to_chart.assert_called_once_with()
+        app.view.yview.assert_not_called()
+
     def test_trackpad_scrolls_chart_by_columns_and_page_by_pixels(self):
         app = Mock()
         tkapp = app.root.tk

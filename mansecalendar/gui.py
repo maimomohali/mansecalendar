@@ -616,20 +616,26 @@ class App:
     def _chart_offset(self):
         return max(0, self.natal.bar.winfo_rooty() - self.p2.master.winfo_rooty() - 2)
 
+    def _scroll_to_chart(self):
+        region = self.view.tk.splitlist(self.view.cget("scrollregion"))
+        self.view.yview_moveto(self._chart_offset() / max(1, int(region[3])))
+
     def show_charts(self):
         """Align the first title without scrolling past warnings on initial recall."""
         if self.page != 4 or self.natal is None:
             return
         self.root.update_idletasks()
-        self.natal.view.focus_set()
         if mac_ui:
             # On a tall Aqua window the remaining content can be shorter than
             # the viewport. Give the explicit jump enough room to align.
             self._align_chart = True
             self.layout()
             self.root.update_idletasks()
-        region = self.view.tk.splitlist(self.view.cget("scrollregion"))
-        self.view.yview_moveto(self._chart_offset() / max(1, int(region[3])))
+        self._scroll_to_chart()
+        if mac_ui:
+            # Commit the canvas move before Aqua delivers the focus event.
+            self.root.update_idletasks()
+        self.natal.view.focus_set()
 
     def changed(self, *_):
         self.revision += 1
@@ -736,6 +742,11 @@ class App:
 
     def reveal(self, event):
         widget = event.widget
+        if self._align_chart and self.page == 4 and self.natal and widget is self.natal.view:
+            # Aqua may still report the pre-jump screen coordinates. Keep the
+            # absolute title anchor instead of adding a second relative scroll.
+            self._scroll_to_chart()
+            return
         if widget.winfo_toplevel() != self.root or widget in (self.view, self.keep_open_btn) or isinstance(widget, (tk.Tk, tk.Frame, ttk.Frame)):
             return
         for axis in ("x", "y"):
