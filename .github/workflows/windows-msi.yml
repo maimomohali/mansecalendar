@@ -29,6 +29,11 @@ jobs:
       - run: |
           python -m pip install --disable-pip-version-check --only-binary=:all: --require-hashes -r requirements-windows-build.txt
       - run: python -m pip check
+      - name: Inspect exact bundled runtime versions
+        shell: pwsh
+        run: |
+          python -I -B -c "import sys,sysconfig,ssl,pyexpat,tkinter; print(sys.version,sysconfig.get_platform(),ssl.OPENSSL_VERSION,ssl.OPENSSL_VERSION_INFO,pyexpat.EXPAT_VERSION,tkinter.TclVersion,tkinter.TkVersion); root=tkinter.Tk(); print(root.tk.call('info','patchlevel')); root.destroy()"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - run: python -m unittest discover -s tests -v
       - run: python -m tests.gui_smoke
       - run: python -m tests.privacy_audit
