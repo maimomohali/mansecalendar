@@ -24,6 +24,14 @@ Updated the bundled Windows runtime to CPython 3.14.11 x64, including newer TLS 
 
 [`5d7beca`](https://github.com/maimomohali/mansecalendar/commit/5d7beca6bdcd4533c8236d29bc2f2aa53e839e5b)
 
+### 첫 명식 저장 안내 / First save · 2026-12-30 KST
+
+`v0.5.2` · [`fbcb91b`](https://github.com/maimomohali/mansecalendar/commit/fbcb91b8400ee8b8a32d812bcf46bf94fb93d247)
+
+저장 DB가 없을 때 **만세력 저장**을 누르면 현재 실행판의 저장 위치와 삭제·복구 조건을 먼저 보여 줍니다. **백업 안내**를 읽거나 취소하면 기록이 생기지 않습니다. **저장하기**를 눌러야 새 기록을 만듭니다. 기존 저장 형식은 그대로이며 기록을 자동으로 변환하거나 다른 설치판으로 옮기지 않습니다.
+
+Before the first save, the app explains where this edition keeps charts, when they are deleted and why a backup may not be recoverable. Only **저장하기** (Save) confirms the first write. Opening the backup guide or canceling saves nothing. The record format is unchanged. Existing data is never converted or transferred automatically.
+
 ## v0.5.1 · 2026-12-28
 
 ### 저장 기록 보호와 자동 종료 / Privacy and idle timeout
