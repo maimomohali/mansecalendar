@@ -33,6 +33,8 @@ New charts are encrypted for the current Windows user. Older plaintext records s
 
 Build Manager can prepare an isolated environment, run the source and tests, and create an EXE folder or one MSI. It uses Korean for a Korean Windows display language and English otherwise. The calendar itself remains in Korean. Both READMEs include a hands-on walkthrough and link to this history. The [contribution guidelines](AGENTS.md) call for updating all three documents together when user-facing behavior changes.
 
+- **2026-12-30 · 진태양시 경계 예시**: 서울특별시 대표 경도(127°E)에서 2026-01-01의 해시·자시 및 일주 경계를 시계 시각과 실제 계산값으로 비교하도록 한·영 README를 보강했습니다. 계산 엔진과 앱 버전은 변경하지 않았습니다. / Added a worked Seoul example of the apparent-solar-time hour and day boundary to both READMEs; the engine and app version are unchanged. [`0cce18e`](https://github.com/maimomohali/mansecalendar/commit/0cce18e9dabbd5dc7c2a28d0cfe09cf0da818673)
+
 ## v0.5.0 · 2026-12-27
 
 **Windows 단일 설치 파일 / First Windows installer**
