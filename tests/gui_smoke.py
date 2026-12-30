@@ -5,7 +5,7 @@ from datetime import datetime
 from tempfile import TemporaryDirectory
 from mansecalendar.records import Records
 import tkinter as tk
-from mansecalendar.gui import App, DuplicateDialog
+from mansecalendar.gui import App, DuplicateDialog, FirstSaveDialog
 from mansecalendar.chart import COLORS
 from mansecalendar.__main__ import main as launch
 from mansecalendar.verification import EXPIRED_REASON
@@ -18,6 +18,61 @@ def wait_for(root, predicate, timeout=10):
         if predicate(): return
         time.sleep(0.02)
     raise RuntimeError("GUI did not produce expected result")
+
+def answer_first_save(app, action):
+    """Wait for the modal grab. Always unwind the dialog on a failed check."""
+    handled = []
+    errors = []
+    deadline = time.monotonic() + 5
+
+    def choose():
+        dialog = app.root.grab_current()
+        if dialog is None and time.monotonic() < deadline:
+            app.root.after(20, choose)
+            return
+        try:
+            assert isinstance(dialog, FirstSaveDialog)
+            assert not app.records.path.parent.exists()
+            assert app.save_btn.instate(["disabled"])
+            assert dialog.initial_focus is dialog.cancel_btn
+            assert str(app.records.path.parent) not in dialog.notice.cget("text")
+            assert dialog.winfo_reqwidth() <= dialog.winfo_screenwidth()
+            assert dialog.winfo_reqheight() <= dialog.winfo_screenheight()
+            for button in (dialog.help_btn, dialog.cancel_btn, dialog.save_btn):
+                assert button.winfo_ismapped() and button.winfo_width() >= button.winfo_reqwidth()
+            if action == "close":
+                dialog.tk.call(dialog.protocol("WM_DELETE_WINDOW"))
+            elif action == "cancel":
+                dialog.cancel_btn.invoke()
+            else:
+                dialog.help_btn.invoke()
+                assert dialog.heading.cget("text") == "백업과 복구"
+                assert "폴더 전체" in dialog.guide.cget("text")
+                assert dialog.save_btn.instate(["disabled"])
+                dialog.save_btn.invoke()
+                assert not app.records.path.parent.exists()
+                if action == "escape":
+                    dialog.event_generate("<Escape>")
+                else:
+                    assert action == "save"
+                    dialog.help_btn.invoke()
+                    assert dialog.save_btn.instate(["!disabled"])
+                    dialog.save_btn.invoke()
+            handled.append(action)
+        except BaseException as exc:
+            errors.append(exc)
+        finally:
+            if dialog is not None and dialog.winfo_exists():
+                errors.append(AssertionError("First-save action did not close dialog"))
+                dialog.cancel()
+
+    timer = app.root.after(50, choose)
+    app.save_btn.invoke()
+    app.root.after_cancel(timer)
+    if errors:
+        raise errors[0]
+    assert handled == [action]
+
 
 def answer_duplicate(app, separate):
     """Drive the real modal dialog, allowing Tk to finish its visibility wait."""
@@ -99,7 +154,12 @@ def saved_flow(app, records):
         wait_for(root, lambda: not app.busy)
         assert "불일치" in app.summary.get()
         original = app.corrected.get()
-        app.save_btn.invoke()
+        with patch("mansecalendar.windows_protection.protect", side_effect=OSError), \
+                patch("mansecalendar.gui.messagebox.showerror") as error:
+            answer_first_save(app, "save")
+            error.assert_called_once()
+            assert not records.path.parent.exists() and app.save_btn.instate(["!disabled"])
+        answer_first_save(app, "save")
         app.save_btn.invoke()
         assert app.save_btn.cget("text") == "저장 완료"
         assert len(records.summaries()) == 1

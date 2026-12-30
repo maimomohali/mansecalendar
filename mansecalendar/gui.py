@@ -61,6 +61,71 @@ def masked_rows(records, query):
             yield key, (name, "—", "—", saved)
 
 
+def first_save_location(records):
+    if records.msix is None:
+        raise RecordError("저장 위치를 확인할 수 없습니다. 앱을 다시 시작해 주세요.")
+    if records.msix:
+        return ("Microsoft Store판 · 사용자별 앱 데이터(LocalState)의 local_data 폴더에 저장합니다. "
+                "앱을 제거하거나 초기화하면 기록이 삭제됩니다.")
+    if records.frozen:
+        return ("실행 파일과 같은 위치의 local_data 폴더에 저장합니다. "
+                "MSI 설치판은 앱을 제거해도 설치 폴더에 기록이 남습니다.")
+    return ("Python 소스판 · 소스 폴더 안의 local_data 폴더에 저장합니다. "
+            "소스 폴더를 삭제하면 기록도 삭제됩니다.")
+
+
+class FirstSaveDialog(simpledialog.Dialog):
+    """Keep the backup guide offline and inside the same modal grab."""
+    def __init__(self, parent, location, family):
+        self.location = location
+        self.family = family
+        super().__init__(parent, "첫 명식 저장")
+
+    def body(self, master):
+        master.configure(bg=PAPER, padx=14, pady=10)
+        self.heading = ttk.Label(master, text="저장하기 전에 확인하세요",
+                                 font=(self.family, 13, "bold"), foreground=TEAL)
+        self.heading.pack(anchor="w", pady=(0, 10))
+        pages = ttk.Frame(master)
+        pages.pack(fill="both", expand=True)
+        width = min(self.winfo_pixels("324p"), self.winfo_screenwidth() - 100)
+        self.notice = ttk.Label(pages, wraplength=width, justify="left", anchor="nw", text=(
+            self.location + " 다른 설치판으로 기록이 자동 이전되지 않습니다.\n\n"
+            "명식은 현재 Windows 계정으로 암호화됩니다. 복구하려면 보통 저장 당시의 PC와 "
+            "Windows 계정이 필요합니다. PC를 바꾸거나 Windows를 다시 설치하면 "
+            "백업이 있어도 복구하지 못할 수 있습니다."))
+        self.guide = ttk.Label(pages, wraplength=width, justify="left", anchor="nw", text=(
+            "백업 전에는 앱을 모두 닫고 local_data 폴더 전체를 안전한 개인 저장소에 복사하세요.\n\n"
+            "복구 전에는 현재 폴더를 따로 보관한 뒤 호환되는 백업 폴더 전체를 원래 위치로 되돌리세요. "
+            "손상이나 버전 오류가 나면 원본을 덮어쓰거나 초기화하지 마세요."))
+        # Reserve the taller page's space so the actions stay in place.
+        for page in (self.guide, self.notice):
+            page.grid(row=0, column=0, sticky="nsew")
+        self.notice.tkraise()
+
+    def buttonbox(self):
+        bar = ttk.Frame(self, padding=(14, 4, 14, 14))
+        bar.pack(fill="x")
+        self.help_btn = ttk.Button(bar, text="백업 안내", command=self.toggle_guide)
+        self.help_btn.pack(side="left")
+        self.save_btn = ttk.Button(bar, text="저장하기", style="Primary.TButton", command=self.ok)
+        self.save_btn.pack(side="right")
+        self.cancel_btn = ttk.Button(bar, text="취소", command=self.cancel)
+        self.cancel_btn.pack(side="right", padx=8)
+        self.initial_focus = self.cancel_btn
+        self.bind("<Escape>", self.cancel)
+
+    def toggle_guide(self):
+        show_guide = self.save_btn.instate(["!disabled"])
+        (self.guide if show_guide else self.notice).tkraise()
+        self.heading.configure(text="백업과 복구" if show_guide else "저장하기 전에 확인하세요")
+        self.help_btn.configure(text="돌아가기" if show_guide else "백업 안내")
+        self.save_btn.configure(state="disabled" if show_guide else "normal")
+
+    def apply(self):
+        self.result = True
+
+
 class DuplicateDialog(simpledialog.Dialog):
     """No action writes data here. Only the explicit save button returns True."""
     def __init__(self, parent, matches, family):
@@ -560,17 +625,25 @@ class App:
         self.render(result, charts)
 
     def save_record(self):
-        if self.page != 2 or self.busy or not self.pending:
+        if self.page != 2 or self.busy or self.legacy or not self.pending:
             return
         pending = self.pending
         self.save_btn.configure(state="disabled")
         try:
+            first = self.records.needs_first_save_notice()
+            if first:
+                location = first_save_location(self.records)
+                if not FirstSaveDialog(self.root, location, self.family).result:
+                    return
+                if self.idle.expired or self.page != 2 or self.pending is not pending:
+                    return
+            # Another instance may have saved a matching chart during the notice.
             matches = self.records.duplicates(pending)
             if matches and not DuplicateDialog(self.root, matches, self.family).result:
                 return
             if self.idle.expired or self.page != 2 or self.pending is not pending:
                 return
-            self.records.save(pending)
+            self.records.save(pending, allow_create=first and not matches)
             self.pending = None
         except RecordError as exc:
             messagebox.showerror("저장 오류", str(exc), parent=self.root)

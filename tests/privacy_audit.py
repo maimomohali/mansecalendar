@@ -29,7 +29,7 @@ def main():
     from mansecalendar import gui, verification
     from mansecalendar.__main__ import main as launch
     from mansecalendar.records import Records
-    from tests.gui_smoke import answer_duplicate, wait_for
+    from tests.gui_smoke import answer_duplicate, answer_first_save, wait_for
 
     errors = []
     completed = []
@@ -55,7 +55,12 @@ def main():
             assert app.pending and "미검증" in app.summary.get()
             assert app.result_privacy.winfo_ismapped()
             assert not path.parent.exists() and connections == []
-            app.save_btn.invoke()
+            pending = app.pending
+            for action in ("cancel", "close", "escape"):
+                answer_first_save(app, action)
+                assert app.pending is pending and app.save_btn.instate(["!disabled"])
+                assert not path.parent.exists() and connections == []
+            answer_first_save(app, "save")
             assert app.save_btn.cget("text") == "저장 완료"
             assert app.save_btn.instate(["disabled"])
             assert path.is_file() and connections == [uri + "?mode=rwc"]
@@ -155,7 +160,7 @@ def main():
             reader.assert_not_called()
     assert completed and not path.parent.exists()
     assert not forbidden, forbidden
-    print("GUI audit: search / calculate off / save / duplicate cancel / home / list / filter / reveal / hide / clear / recall / linked periods / delete / exit")
+    print("GUI audit: search / calculate off / first save (cancel, close, guide, Escape, confirm) / duplicate cancel / home / list / filter / reveal / hide / clear / recall / linked periods / delete / exit")
     print("socket.* = 0, urllib.Request = 0, http.client.* = 0, key reads = 0; duplicate + recall mode=ro")
 
 
