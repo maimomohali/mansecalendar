@@ -14,6 +14,16 @@ Dates use Korea Standard Time. Entries include updates to developer tools and do
 
 ## v0.5.2 · 2026-12-30
 
+**macOS 앱과 플랫폼별 설치 안내 / Mac app and platform installation guides · 2026-12-30**
+
+- 같은 계산 엔진과 고정된 한국 시간대 자료로 Mac 앱과 Windows판을 빌드합니다. 계산 규칙과 Windows DPAPI 저장 형식은 유지합니다. [Mac에서 빌드한 DMG](docs/MACOS_BUILD.md)를 열고 앱을 응용 프로그램에 복사하면 Python을 별도로 설치하지 않아도 됩니다.
+- Mac 소스판과 앱은 사용자별 Application Support 폴더를 공유합니다. 키체인의 원래 키가 없으면 백업한 명식을 열 수 없습니다. Windows DB는 Mac으로 옮기지 마세요. Mac의 KASI 비교는 GUI·CLI 모두 기본 해제이며 Windows CLI는 기존 `auto`를 유지합니다.
+- 앱 버전은 0.5.2를 유지합니다. Mac은 로컬 시험 빌드만 지원합니다. 이 변경은 스토어 제출이나 공개에 해당하지 않습니다. Android는 계획 단계입니다.
+
+Build a local [Mac disk image](docs/MACOS_BUILD.md#english) from the same engine and pinned Korean time-zone data as Windows. The installed app includes Python. Mac source and packaged GUIs share the per-user Application Support folder. Recovery requires the original Keychain secret. Keep Windows databases on Windows. The Windows DPAPI format and calculation rules are unchanged. Mac GUI and CLI comparison defaults are off, while the Windows CLI retains `auto`. App version 0.5.2 is unchanged. This update does not submit or publish a store package. Android remains on hold.
+
+[공통 엔진과 Mac 보호 / Shared engine and Mac protection](https://github.com/maimomohali/mansecalendar/commit/8c1887122309c682d15064b188d66d8734f2a5e1) · [앱과 DMG / App and DMG](https://github.com/maimomohali/mansecalendar/commit/3f1bbbb494cbb0144d2f9b47f6fb7962e2b22d23)
+
 **Windows 보안 런타임 갱신 / Windows security runtime update**
 
 - Python 3.13.17에서 공식 CPython 3.14.11 x64로 갱신합니다. OpenSSL 3.5.10, Expat 2.11.0, Tcl/Tk 9.0.5와 새 구성품 고지를 확인하고, 빌드용 패키지의 Python 3.14 wheel 해시를 고정합니다.

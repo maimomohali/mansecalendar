@@ -1,5 +1,9 @@
 # 소스를 고쳐 Windows 11 x64 설치 파일 만들기
 
+[English · Build an MSI](../README.en.md#build-manager) · [Check and install](../README.en.md#check-and-install-your-msi) · [Mac 빌드와 설치 / Mac build and install](MACOS_BUILD.md)
+
+Windows용 빌드 관리자는 MSI와 EXE를 만듭니다. Mac 앱은 macOS에서 별도 스크립트로 만드세요. Windows 자동 검사의 실행 환경과 실제 Windows 10·11 기기 검증은 [검증 범위](VALIDATION.md#desktop)에서 구분합니다.
+
 v0.5.2 소스에서 홈 화면 문구를 바꾸고, 변경한 앱을 설치할 수 있는 `MomoManseCalendar-Setup-0.5.2.msi` 한 개를 만듭니다. GitHub에서는 빌드된 설치 파일을 제공하지 않습니다. 소스판만 실행하려면 [Python 환경 안내](PYTHON_SETUP.md)와 [`install_python_env.bat`](../install_python_env.bat)을 사용하세요.
 
 이 문서는 내 PC에서 MSI를 직접 만드는 절차입니다. [Microsoft Store판 MSIX 빌드 안내](STORE_BUILD.md)는 별도로 제공합니다.
