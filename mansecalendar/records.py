@@ -159,11 +159,12 @@ def _package_local_state():
 class Records:
     def __init__(self, path=None):
         self.msix = False
+        self.frozen = getattr(sys, "frozen", False)
         if path is not None:
             self._path = Path(path).absolute()
             return
         try:
-            if getattr(sys, "frozen", False):
+            if self.frozen:
                 folder = _package_local_state()
                 self.msix = folder is not None
                 if folder is None:
@@ -190,6 +191,11 @@ class Records:
             return False
         except OSError:
             raise RecordError("저장 경로에 접근할 수 없습니다.") from None
+
+    def needs_first_save_notice(self):
+        # Schema creation and the first insert commit together. A valid DB
+        # survives deleting the last row. Never repair or replace a bad file.
+        return not self._exists()
 
     @staticmethod
     def _legacy(db):
@@ -279,13 +285,15 @@ class Records:
             raise RecordError("명식을 암호화할 수 없어 저장하지 않았습니다.") from None
         return key, payload, sha256((key + payload).encode()).hexdigest()
 
-    def save(self, data):
+    def save(self, data, *, allow_create=True):
         key = uuid4().hex
         raw = json.dumps(dict(data, saved=datetime.now().astimezone().isoformat(timespec="seconds")),
                          ensure_ascii=False, allow_nan=False)
         decode(raw)
         row = self._protected_row(key, raw)
-        with self.connect("rwc") as db:
+        # Don't silently create a new store if an existing one disappeared
+        # while a duplicate confirmation was open.
+        with self.connect("rwc" if allow_create else "rw") as db:
             db.execute("INSERT INTO records VALUES (?,?,?)", row)
         return key
 

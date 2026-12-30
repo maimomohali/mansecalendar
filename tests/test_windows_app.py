@@ -17,7 +17,12 @@ class WindowsApp(unittest.TestCase):
         with TemporaryDirectory() as tmp, patch.object(sys, "frozen", False, create=True):
             folder = Path(tmp).resolve() / "합성 소스"
             with patch.object(records, "__file__", str(folder / "mansecalendar" / "records.py")):
-                self.assertEqual(records.Records().path, folder / "local_data" / "saju_records.sqlite3")
+                store = records.Records()
+                self.assertEqual(store.path, folder / "local_data" / "saju_records.sqlite3")
+                location = gui.first_save_location(store)
+                self.assertIn("소스 폴더를 삭제하면 기록도 삭제", location)
+                self.assertNotIn("MSI", location)
+                self.assertNotIn(str(folder), location)
                 self.assertFalse(folder.exists())
 
     @unittest.skipUnless(sys.platform == "win32", "Requires Windows DPAPI")
@@ -34,6 +39,11 @@ class WindowsApp(unittest.TestCase):
                     api.GetCurrentPackageFamilyName.return_value = 15700
                     store = records.Records()
                     self.assertIs(store.msix, False)
+                    location = gui.first_save_location(store)
+                    self.assertIn("MSI 설치판", location)
+                    self.assertIn("제거해도 설치 폴더에 기록이 남", location)
+                    self.assertNotIn("소스", location)
+                    self.assertNotIn(str(folder), location)
                     api.SHGetKnownFolderPath.assert_not_called()
                 self.assertEqual(store.path, folder / "local_data" / "saju_records.sqlite3")
                 self.assertEqual(store.summaries(), [])
@@ -77,6 +87,12 @@ class WindowsApp(unittest.TestCase):
                 with patch.object(ctypes, "WinDLL", return_value=api):
                     store = records.Records()
                 self.assertIs(store.msix, True)
+                location = gui.first_save_location(store)
+                self.assertIn("사용자별 앱 데이터(LocalState)", location)
+                self.assertIn("제거하거나 초기화하면 기록이 삭제", location)
+                self.assertNotIn("MSI 설치판", location)
+                self.assertNotIn(family, location)
+                self.assertNotIn(str(local), location)
                 self.assertEqual(store.path, local / "Packages" / family / "LocalState" /
                                  "local_data" / "saju_records.sqlite3")
                 self.assertEqual(store.summaries(), [])
@@ -114,6 +130,10 @@ class WindowsApp(unittest.TestCase):
                 with self.subTest(status=status, family=family):
                     store = records.Records()
                     self.assertIsNone(store.msix)
+                    with self.assertRaises(records.RecordError):
+                        gui.first_save_location(store)
+                    with self.assertRaises(records.RecordError):
+                        store.needs_first_save_notice()
                     with self.assertRaises(records.RecordError) as error:
                         store.summaries()
                     self.assertNotIn("private", str(error.exception))

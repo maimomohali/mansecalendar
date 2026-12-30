@@ -4,10 +4,11 @@ from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from mansecalendar.classification import tables
 from mansecalendar.engine import calculate, from_input
+from mansecalendar.gui import App
 from mansecalendar.records import Records, RecordError, snapshot
 from mansecalendar.verification import verify, KEY_NAME
 
@@ -36,6 +37,77 @@ class Storage(unittest.TestCase):
             with self.assertRaises(RecordError):
                 self.store.save(self.sample)
         self.assertFalse(self.path.exists())
+
+    def test_first_save_is_per_store_even_after_last_delete(self):
+        self.assertTrue(self.store.needs_first_save_notice())
+        self.assertFalse(self.path.parent.exists())
+        self.path.parent.mkdir()
+        self.assertTrue(self.store.needs_first_save_notice())
+        key = self.store.save(self.sample)
+        restarted = Records(self.path)
+        self.assertFalse(restarted.needs_first_save_notice())
+        restarted.delete(key)
+        self.assertFalse(Records(self.path).needs_first_save_notice())
+        self.assertEqual([self.path], list(self.path.parent.iterdir()))
+
+    def test_existing_store_cannot_be_silently_recreated(self):
+        self.store.save(self.sample)
+        self.assertFalse(self.store.needs_first_save_notice())
+        self.path.rename(self.folder / "moved.sqlite3")
+        with self.assertRaises(RecordError):
+            self.store.save(self.sample, allow_create=False)
+        self.assertFalse(self.path.exists())
+        self.assertTrue(self.store.needs_first_save_notice())
+
+    def test_cancel_stale_or_expired_notice_never_writes(self):
+        app = Mock(page=2, busy=False, legacy=False, records=self.store)
+        for state in ("cancel", "expired", "changed", "home"):
+            app.pending, app.page, app.idle.expired = self.sample, 2, False
+
+            def respond(*args):
+                if state == "expired":
+                    app.idle.expired = True
+                elif state == "changed":
+                    app.pending = None
+                elif state == "home":
+                    app.page = 0
+                return Mock(result=state != "cancel")
+
+            with self.subTest(state=state), patch("mansecalendar.gui.FirstSaveDialog", side_effect=respond) as dialog:
+                App.save_record(app)
+                dialog.assert_called_once()
+                self.assertFalse(self.path.parent.exists())
+
+    def test_recheck_duplicates_after_first_save_notice(self):
+        app = Mock(page=2, busy=False, legacy=False, records=self.store, pending=self.sample)
+        app.idle.expired = False
+
+        def another_window_saved(*args):
+            self.store.save(self.sample)
+            return Mock(result=True)
+
+        def moved_while_confirming(*args):
+            self.path.rename(self.folder / "moved.sqlite3")
+            return Mock(result=True)
+
+        with patch("mansecalendar.gui.FirstSaveDialog", side_effect=another_window_saved), \
+                patch("mansecalendar.gui.DuplicateDialog", side_effect=moved_while_confirming) as duplicate, \
+                patch("mansecalendar.gui.messagebox.showerror") as error:
+            App.save_record(app)
+            duplicate.assert_called_once()
+            error.assert_called_once()
+            self.assertFalse(self.path.exists())
+            self.assertEqual(len(Records(self.folder / "moved.sqlite3").summaries()), 1)
+            self.assertIs(app.pending, self.sample)
+
+    def test_invalid_empty_file_is_not_a_new_store(self):
+        self.path.parent.mkdir()
+        self.path.touch()
+        self.assertFalse(self.store.needs_first_save_notice())
+        for action in (lambda: self.store.duplicates(self.sample), lambda: self.store.save(self.sample)):
+            with self.assertRaises(RecordError):
+                action()
+        self.assertEqual(self.path.read_bytes(), b"")
 
     def test_restart_read_only_and_minimization(self):
         key = self.store.save(self.sample)
