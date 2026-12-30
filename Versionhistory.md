@@ -22,6 +22,8 @@ Dates use Korea Standard Time. Entries include updates to developer tools and do
 
 Updated the bundled Windows runtime to CPython 3.14.11 x64, including newer TLS and XML libraries and Tcl/Tk 9.0.5. Build Manager uses new isolated environments and retains previous ones. App version 0.5.2; Store submission package 1.0.1.0, not a publication claim. The database format and calculation rules remain unchanged.
 
+[`5d7beca`](https://github.com/maimomohali/mansecalendar/commit/5d7beca6bdcd4533c8236d29bc2f2aa53e839e5b)
+
 ## v0.5.1 · 2026-12-28
 
 ### 저장 기록 보호와 자동 종료 / Privacy and idle timeout
