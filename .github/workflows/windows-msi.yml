@@ -118,7 +118,7 @@ jobs:
           Expand-Archive -LiteralPath $archive -DestinationPath $base
           & "$base\python.exe" -I -m venv $previous
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          & "$previous\Scripts\python.exe" -I -m pip --isolated --disable-pip-version-check --only-binary=:all: --require-hashes -r requirements-windows-build.txt
+          & "$previous\Scripts\python.exe" -I -m pip --isolated --disable-pip-version-check install --only-binary=:all: --require-hashes -r requirements-windows-build.txt
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & "$previous\Scripts\python.exe" -m scripts.windows_build
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
