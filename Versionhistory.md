@@ -14,6 +14,14 @@ Dates use Korea Standard Time. Entries include updates to developer tools and do
 
 ## v0.5.2 · 2026-12-30
 
+**macOS 대운표 아래 안내 / Mac chart tip · 2027-01-02 KST**
+
+Mac에서도 새로 계산한 명식의 대운표 아래에 [Windows와 같은 안내](https://github.com/maimomohali/mansecalendar/pull/11)가 표시됩니다. 남색 바탕에 금색으로 강조한 **저장된 만세력 조회**는 홈의 버튼 이름입니다. 저장한 명식을 열면 안내가 사라지고 세운·절운을 비교할 수 있습니다. 이전에 설치한 Mac 앱은 [최신 소스로 다시 빌드해 교체](docs/MACOS_BUILD.md#records-ko)하세요. 앱 버전은 0.5.2이며 기존 기록을 변환할 필요가 없습니다.
+
+Mac now shows the same navy and gold tip as Windows below the ten-year cycle table after a calculation. The highlighted **저장된 만세력 조회** names the button on the home screen. Opening a saved chart hides the tip and lets you compare annual and solar-term periods. [Rebuild and replace an earlier Mac app](docs/MACOS_BUILD.md#records-en) to see the change. The app remains at 0.5.2. Existing records need no conversion.
+
+[Mac 적용 / Mac implementation](https://github.com/maimomohali/mansecalendar/commit/4df68085f6107f4eb7d8571ee6aeec43cb92b655) · [검증 기준 / Validation criteria](docs/VALIDATION.md#chart-tip)
+
 **Windows 대운표 아래 안내 / Windows chart tip · 2027-01-02 KST**
 
 Windows에서 새로 계산한 명식의 대운표 아래 안내를 짙은 남색 바탕과 금색 이중 테두리로 강조했습니다. 금색으로 표시한 **저장된 만세력 조회**는 홈에 있는 버튼 이름입니다. 계산과 저장 방식은 그대로이며 이 디자인 변경에 따른 기록 변환은 필요하지 않습니다.
