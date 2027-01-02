@@ -199,9 +199,11 @@ def disk_image(work, app, name, *, records_ci=False):
         if db.read_bytes() != original:
             raise RuntimeError("Recall modified the synthetic database.")
         print("Aqua first save, exit, same-signed app recopy, fresh launch and read-only recall passed.")
+        print("Aqua chart tip before save, no tip on recall and linked chart selection passed.")
     else:
         launch(installed, home, "--smoke-test", b"MOMO_OFFLINE_OK")
         print("Mounted DMG, copied app, Aqua startup and offline calculation passed.")
+        print("Aqua navy/gold chart tip placement, text, styling and visibility passed.")
     return dmg
 
 

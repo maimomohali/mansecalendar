@@ -187,7 +187,7 @@ To update, close the app, review [backup limits](#where-records-live), then buil
 
 On a Mac, press **⌘S** to invoke **만세력 저장** on the result screen and **⌘F** to jump to search in the record list. Use **⌘W** to close the window and **⌘Q** to quit. Use the horizontal scrollbar or Shift and the mouse wheel to scroll a table sideways.
 
-The screenshots use synthetic data from v0.4.1. Privacy notices, migration controls and the Windows hint below the ten-year cycle table have changed since then. Layout varies with fonts and display scaling. Use the scrollbars or Tab to reach controls in a small window.
+The screenshots use synthetic data from v0.4.1. Privacy notices and migration controls have changed since then. The screenshots predate the navy and gold tip below the ten-year cycle table on Windows and Mac. Layout varies with fonts and display scaling. Use the scrollbars or Tab to reach controls in a small window.
 
 ### Calendar and clock checks
 
@@ -238,9 +238,13 @@ For example, if the day stem is **갑 (甲, yang wood)**, wood produces fire. An
 
 ### Explore a saved chart
 
-After a calculation, look below the ten-year cycle table for a tip on comparing annual and solar-term periods. On Windows, look for a navy banner with a double gold border and an exclamation mark inside a gold circle. The banner highlights **저장된 만세력 조회** in gold.
+On Windows and Mac, a navy banner with a double gold border and an exclamation mark inside a gold circle appears directly below the ten-year cycle table after a calculation. The gold text **저장된 만세력 조회** (Browse saved charts) names a button on the home screen. The banner itself is read-only.
 
-Save a chart and reopen it through **저장된 만세력 조회** (Browse saved charts) → select a row → **선택한 명식 조회** (View selected chart). **원국부터 보기 ↓** scrolls to the birth chart. Enlarge the window vertically to see more tables at once. Each wide table scrolls horizontally.
+Choose **만세력 저장** (Save chart), then **홈** (Home) → **저장된 만세력 조회** → select a row → **선택한 명식 조회** (View selected chart). The banner disappears when you reopen the chart, and you can select a cycle to compare annual and solar-term periods. You can open existing charts without saving them again.
+
+If you built the Mac app earlier, [rebuild from the latest source](#build-and-install-on-a-mac) and [replace the app in Applications](docs/MACOS_BUILD.md#records-en) to see the new tip.
+
+**원국부터 보기 ↓** scrolls to the birth chart. Enlarge the window vertically to see more tables at once. Each wide table scrolls horizontally.
 
 1. The app reads the system clock once when the record opens. A blue outline and ● mark the current periods. Outside the span of the 12 cycles, choose a cycle manually.
 2. Select **대운** (ten-year cycle) to see overlapping **세운 (歲運, annual periods)**. A year may overlap two cycles. An asterisk marks a partial overlap.

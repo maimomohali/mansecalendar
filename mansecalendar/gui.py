@@ -927,8 +927,8 @@ class App:
             else:
                 self.luck = chart_block(self.charts, self.family, luck_title(result["daewoon"]), luck)
                 note = "명식을 저장한 뒤 ‘저장된 만세력 조회’에서 열면 대운별 세운과 절운을 비교할 수 있습니다."
-                if sys.platform == "win32":
-                    from .windows_hint import SaveHint
+                if sys.platform in ("win32", "darwin"):
+                    from .save_hint import SaveHint
                     SaveHint(self.charts, note, self.bold).pack(fill="x", pady=(6, 0))
                 else:
                     ttk.Label(self.charts, text=note, font=self.bold, foreground=TEAL,

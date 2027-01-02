@@ -35,6 +35,7 @@ def first_save(app, dialog_type):
         sleep(0.02)
     if app.busy or not app.pending or app.save_btn.instate(["disabled"]):
         fail()
+    launcher.check_hint(app)
 
     confirmed = False
 
@@ -58,6 +59,8 @@ def first_save(app, dialog_type):
 
 
 def recall(app):
+    from mansecalendar.save_hint import SaveHint
+
     app.list_btn.invoke()
     row, = app.tree.get_children()
     if tuple(app.tree.item(row, "values"))[:3] != ("합성 별빛", "—", "—"):
@@ -67,6 +70,18 @@ def recall(app):
     app.open_btn.invoke()
     app.root.update()
     if app.page != 4 or "합성 별빛" not in app.summary.get() or not app.explorer:
+        fail()
+    if any(isinstance(w, SaveHint) for w in app.charts.winfo_children()):
+        fail()
+    # The saved view replaces the tip with working linked charts.
+    panel = app.explorer
+    for index, table in ((0, "luck"), (1, "year_chart"), (2, "month_chart")):
+        chart = getattr(panel, table)
+        chart.columns[index].event_generate("<Button-1>", x=2, y=2)
+        app.root.update()
+        if chart.selected != index:
+            fail()
+    if "절운" not in panel.detail.cget("text"):
         fail()
 
 

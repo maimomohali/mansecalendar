@@ -8,6 +8,7 @@ from mansecalendar.records import Records
 import tkinter as tk
 from mansecalendar.gui import App, DuplicateDialog, FirstSaveDialog
 from mansecalendar.chart import COLORS
+from mansecalendar.save_hint import SaveHint
 from mansecalendar.__main__ import main as launch
 from mansecalendar.verification import EXPIRED_REASON
 from tests.mac_keychain import temporary_keychain
@@ -164,6 +165,26 @@ def saved_flow(app, records):
         app.btn.invoke()
         wait_for(root, lambda: not app.busy)
         assert "불일치" in app.summary.get()
+        if sys.platform in ("win32", "darwin"):
+            root.update()
+            hint, = (w for w in app.charts.winfo_children() if isinstance(w, SaveHint))
+            app.view.yview_moveto(1)
+            root.update()
+            x, y, width, height = hint.label.bbox("browse.first")
+            pending = app.pending
+            with patch("mansecalendar.gui.FirstSaveDialog") as dialog:
+                for event in ("<ButtonPress-1>", "<ButtonRelease-1>"):
+                    hint.label.event_generate(event, x=x + width//2, y=y + height//2)
+                root.update()
+                dialog.assert_not_called()
+            assert app.page == 2 and app.pending is pending and not records.path.parent.exists()
+            if sys.platform == "darwin":
+                assert "Text" not in hint.label.bindtags()
+                before = app.view.yview()[0]
+                hint.label.event_generate("<MouseWheel>", delta=1)
+                root.update()
+                assert app.view.yview()[0] < before
+            print("Read-only chart tip click preserved the unsaved calculation")
         original = app.corrected.get()
         with patch("mansecalendar.records.protection.protect", side_effect=OSError), \
                 patch("mansecalendar.gui.messagebox.showerror") as error:
@@ -204,9 +225,7 @@ def saved_flow(app, records):
          patch("mansecalendar.gui.tables") as classify:
         app.open_btn.invoke()
         assert app.page == 4 and app.corrected.get() == original
-        if sys.platform == "win32":
-            from mansecalendar.windows_hint import SaveHint
-            assert not any(isinstance(w, SaveHint) for w in app.charts.winfo_children())
+        assert not any(isinstance(w, SaveHint) for w in app.charts.winfo_children())
         assert first[:8] not in app.summary.get() and "ID" not in app.summary.get()
         assert all(s in app.summary.get() for s in ("합성 새싹", "윤달", "20230201", "1440", "불일치", "저장"))
         assert not app.actions.winfo_manager() and not app.inputs.winfo_manager()
@@ -673,8 +692,7 @@ def exercise_gui():
         assert app.explorer is None and luck.on_select is None
         assert len(luck.cells["천간", 0].winfo_children()) == 1
         assert len(natal.cells["천간", 0].winfo_children()) == 2
-        if sys.platform == "win32":
-            from mansecalendar.windows_hint import SaveHint
+        if sys.platform in ("win32", "darwin"):
             hint, = (w for w in app.charts.winfo_children() if isinstance(w, SaveHint))
             assert hint.label.get("1.0", "end-1c") == (
                 "명식을 저장한 뒤 ‘저장된 만세력 조회’에서 열면 대운별 세운과 절운을 비교할 수 있습니다.")
@@ -683,6 +701,16 @@ def exercise_gui():
             assert luck.winfo_y() + luck.winfo_height() <= hint.winfo_y()
             assert hint.winfo_y() + hint.winfo_height() <= age.winfo_y()
             assert hint.label.yview() == (0.0, 1.0)
+            assert hint.label.get(*hint.label.tag_ranges("browse")) == f"‘{app.list_btn.cget('text')}’"
+            assert hint.label.cget("state") == "disabled" and not app.pending
+            assert not records.path.parent.exists()
+            app.view.yview_moveto(1)
+            root.update()
+            top = app.view.winfo_rooty()
+            assert top <= hint.winfo_rooty()
+            assert age.winfo_rooty() + age.winfo_height() <= top + app.view.winfo_height()
+            print("Calculated chart tip visible above age note:",
+                  hint.winfo_width(), "x", hint.winfo_height(), "lines", hint.label.cget("height"))
         else:
             assert any("세운과 절운" in str(w.cget("text")) for w in app.charts.winfo_children()
                        if w.winfo_class() == "TLabel")
@@ -715,6 +743,20 @@ def exercise_gui():
         app.view.yview_moveto(1)
         root.update()
         assert app.view.yview()[1] == 1
+        if sys.platform in ("win32", "darwin"):
+            # The page retains its natural width at this forced size. Pan
+            # the page independently of the table and verify both tip edges.
+            app.view.xview_moveto(0)
+            root.update()
+            assert app.view.winfo_rootx() <= hint.winfo_rootx() < app.view.winfo_rootx() + app.view.winfo_width()
+            app.view.xview_moveto(1)
+            root.update()
+            right = hint.winfo_rootx() + hint.winfo_width()
+            assert app.view.winfo_rootx() < right <= app.view.winfo_rootx() + app.view.winfo_width()
+            assert hint.label.bbox("end-2c") and hint.label.yview() == (0.0, 1.0)
+            app.view.xview_moveto(0)
+            root.update()
+            print("Chart tip reachable at both edges of a 400 x 480 window")
         assert luck.view.xview()[1] < 1
         pitch = int(luck.view.cget("xscrollincrement"))
         assert luck.cells["천간", 0].winfo_width() + 1 == pitch
