@@ -32,12 +32,12 @@ Enter **the actual local clock time at birth** without applying your own correct
 
 | Goal | Where to start |
 |---|---|
-| Install on Windows after release in South Korea | [Microsoft Store](https://apps.microsoft.com/detail/9PBRNSV54F3S) |
+| Install on Windows in South Korea | [Microsoft Store](https://apps.microsoft.com/detail/9PBRNSV54F3S) |
 | Run or edit the Python source | [Windows](#run-the-python-source) · [Mac](docs/MACOS_BUILD.md#source-en) |
 | Build an app and DMG on a Mac | [Set up the Mac](#build-and-install-on-a-mac) → `bash packaging/macos/build.command` → open the DMG and copy the app to **Applications** |
 | Run tests, build an EXE folder or make a single MSI installer on Windows | [Open Build Manager](#build-manager) |
 
-The **Microsoft Store listing** may be unavailable until certification and publication in South Korea. After release, open the link above or search the Store for **모모의 만세력**, select **설치** (Install), then open the app from Start. You do not need Python or developer tools on the target PC.
+The **Microsoft Store listing** is available in South Korea. The first release (MSIX 1.0.0.0) predates the navy and gold tip described below. The tip is intended for update 1.0.1.0. Open the link above or search the Store for **모모의 만세력**, select **설치** (Install), then open the app from Start. You do not need Python or developer tools on the target PC.
 
 **GitHub provides source files, build scripts and instructions.** There are no official EXE, MSI, MSIX, Mac app or DMG releases on GitHub. GitHub Actions tests Mac builds on the runner without uploading the binaries. The previous v0.5.0 MSI was removed from GitHub. Existing installations and saved charts remain on your PC.
 
@@ -187,7 +187,7 @@ To update, close the app, review [backup limits](#where-records-live), then buil
 
 On a Mac, press **⌘S** to invoke **만세력 저장** on the result screen and **⌘F** to jump to search in the record list. Use **⌘W** to close the window and **⌘Q** to quit. Use the horizontal scrollbar or Shift and the mouse wheel to scroll a table sideways.
 
-The screenshots use synthetic data from v0.4.1. Privacy notices and migration controls have changed since then. Layout varies with fonts and display scaling. Use the scrollbars or Tab to reach controls in a small window.
+The screenshots use synthetic data from v0.4.1. Privacy notices, migration controls and the Windows hint below the ten-year cycle table have changed since then. Layout varies with fonts and display scaling. Use the scrollbars or Tab to reach controls in a small window.
 
 ### Calendar and clock checks
 
@@ -197,7 +197,7 @@ The screenshots use synthetic data from v0.4.1. Privacy notices and migration co
 
 ### Compare two builds with a synthetic example
 
-Use a clean Windows 11 x64 test environment and matching app versions. Compare the Python source app with a local MSI, or use the Store edition after publication. The calculation needs no account sign-in inside the app, developer account, API key or saved chart.
+Use a clean Windows 11 x64 test environment and matching app versions. Compare the Python source app with a local MSI, or use the Store edition. The calculation needs no account sign-in inside the app, developer account, API key or saved chart.
 
 | Field | Value |
 |---|---|
@@ -237,6 +237,8 @@ Find **일간(나)**, the stem at the top of the day pillar. Use its element and
 For example, if the day stem is **갑 (甲, yang wood)**, wood produces fire. Another stem of **병 (丙, yang fire)** has the same polarity, so the chart shows **식신 (食神)**. A stem of **정 (丁, yin fire)** has the opposite polarity, so it shows **상관 (傷官)**. You can follow this comparison in [`ten_star`](mansecalendar/classification.py).
 
 ### Explore a saved chart
+
+After a calculation, look below the ten-year cycle table for a tip on comparing annual and solar-term periods. On Windows, look for a navy banner with a double gold border and an exclamation mark inside a gold circle. The banner highlights **저장된 만세력 조회** in gold.
 
 Save a chart and reopen it through **저장된 만세력 조회** (Browse saved charts) → select a row → **선택한 명식 조회** (View selected chart). **원국부터 보기 ↓** scrolls to the birth chart. Enlarge the window vertically to see more tables at once. Each wide table scrolls horizontally.
 
