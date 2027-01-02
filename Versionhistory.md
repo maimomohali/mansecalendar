@@ -14,6 +14,16 @@ Dates use Korea Standard Time. Entries include updates to developer tools and do
 
 ## v0.5.2 · 2026-12-30
 
+**Windows 대운표 아래 안내 / Windows chart tip · 2027-01-02 KST**
+
+Windows에서 새로 계산한 명식의 대운표 아래 안내를 짙은 남색 바탕과 금색 이중 테두리로 강조했습니다. 금색으로 표시한 **저장된 만세력 조회**는 홈에 있는 버튼 이름입니다. 계산과 저장 방식은 그대로이며 이 디자인 변경에 따른 기록 변환은 필요하지 않습니다.
+
+On Windows, a navy banner with a double gold border below the ten-year cycle table highlights **저장된 만세력 조회** (Browse saved charts), the button to use on the home screen. Calculation and storage are unchanged. This visual update requires no data conversion.
+
+대한민국 스토어 최초 공개판은 1.0.0.0입니다. 이 안내는 후속 MSIX 1.0.1.0을 위한 변경입니다. / The first Korean Store release is 1.0.0.0. The new tip targets MSIX 1.0.1.0.
+
+[구현 / Implementation](https://github.com/maimomohali/mansecalendar/commit/a9170fe54407a752a7c223a5d38708bdfc646a92) · [검증 기준 / Validation criteria](docs/VALIDATION.md#windows-chart-tip)
+
 **macOS 앱과 플랫폼별 설치 안내 / Mac app and platform installation guides · 2026-12-30**
 
 - 같은 계산 엔진과 고정된 한국 시간대 자료로 Mac 앱과 Windows판을 빌드합니다. 계산 규칙과 Windows DPAPI 저장 형식은 유지합니다. [Mac에서 빌드한 DMG](docs/MACOS_BUILD.md)를 열고 앱을 응용 프로그램에 복사하면 Python을 별도로 설치하지 않아도 됩니다.
