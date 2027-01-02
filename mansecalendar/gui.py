@@ -926,8 +926,13 @@ class App:
                 self.luck = self.explorer.luck
             else:
                 self.luck = chart_block(self.charts, self.family, luck_title(result["daewoon"]), luck)
-                ttk.Label(self.charts, text="명식을 저장한 뒤 ‘저장된 만세력 조회’에서 열면 대운별 세운과 절운을 비교할 수 있습니다.",
-                          font=self.bold, foreground=TEAL, wraplength=self.width-40).pack(anchor="w", pady=(6, 0))
+                note = "명식을 저장한 뒤 ‘저장된 만세력 조회’에서 열면 대운별 세운과 절운을 비교할 수 있습니다."
+                if sys.platform == "win32":
+                    from .windows_hint import SaveHint
+                    SaveHint(self.charts, note, self.bold).pack(fill="x", pady=(6, 0))
+                else:
+                    ttk.Label(self.charts, text=note, font=self.bold, foreground=TEAL,
+                              wraplength=self.width-40).pack(anchor="w", pady=(6, 0))
             ttk.Label(self.charts, text="시작 만 나이는 소수점 아래를 버립니다. 대운 시작일과 연도는 근사치입니다.",
                       font=(self.family, 10), foreground=MUTED, wraplength=self.width-40).pack(anchor="w", pady=5)
             ttk.Separator(self.charts).pack(fill="x", pady=10)

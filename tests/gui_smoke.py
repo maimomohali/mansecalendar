@@ -204,6 +204,9 @@ def saved_flow(app, records):
          patch("mansecalendar.gui.tables") as classify:
         app.open_btn.invoke()
         assert app.page == 4 and app.corrected.get() == original
+        if sys.platform == "win32":
+            from mansecalendar.windows_hint import SaveHint
+            assert not any(isinstance(w, SaveHint) for w in app.charts.winfo_children())
         assert first[:8] not in app.summary.get() and "ID" not in app.summary.get()
         assert all(s in app.summary.get() for s in ("합성 새싹", "윤달", "20230201", "1440", "불일치", "저장"))
         assert not app.actions.winfo_manager() and not app.inputs.winfo_manager()
@@ -670,8 +673,19 @@ def exercise_gui():
         assert app.explorer is None and luck.on_select is None
         assert len(luck.cells["천간", 0].winfo_children()) == 1
         assert len(natal.cells["천간", 0].winfo_children()) == 2
-        assert any("세운과 절운" in str(w.cget("text")) for w in app.charts.winfo_children()
-                   if w.winfo_class() == "TLabel")
+        if sys.platform == "win32":
+            from mansecalendar.windows_hint import SaveHint
+            hint, = (w for w in app.charts.winfo_children() if isinstance(w, SaveHint))
+            assert hint.label.get("1.0", "end-1c") == (
+                "명식을 저장한 뒤 ‘저장된 만세력 조회’에서 열면 대운별 세운과 절운을 비교할 수 있습니다.")
+            age, = (w for w in app.charts.winfo_children() if w.winfo_class() == "TLabel"
+                    and str(w.cget("text")).startswith("시작 만 나이는"))
+            assert luck.winfo_y() + luck.winfo_height() <= hint.winfo_y()
+            assert hint.winfo_y() + hint.winfo_height() <= age.winfo_y()
+            assert hint.label.yview() == (0.0, 1.0)
+        else:
+            assert any("세운과 절운" in str(w.cget("text")) for w in app.charts.winfo_children()
+                       if w.winfo_class() == "TLabel")
         assert natal.cells["지장간 중기", 1].cget("text") == "—"
         check_ten_stars(natal)
         check_ten_stars(luck)
