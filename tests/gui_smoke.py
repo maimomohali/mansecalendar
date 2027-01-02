@@ -743,6 +743,20 @@ def exercise_gui():
         app.view.yview_moveto(1)
         root.update()
         assert app.view.yview()[1] == 1
+        if sys.platform in ("win32", "darwin"):
+            # The page retains its natural width at this forced size. Pan
+            # the page independently of the table and verify both tip edges.
+            app.view.xview_moveto(0)
+            root.update()
+            assert app.view.winfo_rootx() <= hint.winfo_rootx() < app.view.winfo_rootx() + app.view.winfo_width()
+            app.view.xview_moveto(1)
+            root.update()
+            right = hint.winfo_rootx() + hint.winfo_width()
+            assert app.view.winfo_rootx() < right <= app.view.winfo_rootx() + app.view.winfo_width()
+            assert hint.label.bbox("end-2c") and hint.label.yview() == (0.0, 1.0)
+            app.view.xview_moveto(0)
+            root.update()
+            print("Chart tip reachable at both edges of a 400 x 480 window")
         assert luck.view.xview()[1] < 1
         pitch = int(luck.view.cget("xscrollincrement"))
         assert luck.cells["천간", 0].winfo_width() + 1 == pitch

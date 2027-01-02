@@ -20,7 +20,7 @@ Mac에서도 새로 계산한 명식의 대운표 아래에 [Windows와 같은 �
 
 Mac now shows the same navy and gold tip as Windows below the ten-year cycle table after a calculation. The highlighted **저장된 만세력 조회** names the button on the home screen. Opening a saved chart hides the tip and lets you compare annual and solar-term periods. [Rebuild and replace an earlier Mac app](docs/MACOS_BUILD.md#records-en) to see the change. The app remains at 0.5.2. Existing records need no conversion.
 
-[Mac 적용 / Mac implementation](https://github.com/maimomohali/mansecalendar/commit/4df68085f6107f4eb7d8571ee6aeec43cb92b655) · [검증 기준 / Validation criteria](docs/VALIDATION.md#chart-tip)
+[Mac 적용 / Mac implementation #12](https://github.com/maimomohali/mansecalendar/pull/12) · [검증 기준 / Validation criteria](docs/VALIDATION.md#chart-tip)
 
 **Windows 대운표 아래 안내 / Windows chart tip · 2027-01-02 KST**
 

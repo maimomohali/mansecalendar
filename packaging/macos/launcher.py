@@ -23,7 +23,19 @@ def check_hint(app):
     age, = (w for w in widgets if w.winfo_class() == "TLabel"
             and str(w.cget("text")).startswith("시작 만 나이는"))
     label = hint.label
-    if (app.luck.winfo_y() + app.luck.winfo_height() > hint.winfo_y()
+    # The standard Aqua window should show both ends at once. On a
+    # smaller display, check that the page scrollbar can reach both ends.
+    narrow = app.root.winfo_width() < app.width + 90
+    if narrow:
+        app.view.xview_moveto(0)
+        app.root.update()
+    left = hint.winfo_rootx() - app.view.winfo_rootx()
+    if narrow:
+        app.view.xview_moveto(1)
+        app.root.update()
+    right = hint.winfo_rootx() + hint.winfo_width() - app.view.winfo_rootx()
+    if (not 0 <= left < app.view.winfo_width() or not 0 < right <= app.view.winfo_width()
+            or app.luck.winfo_y() + app.luck.winfo_height() > hint.winfo_y()
             or hint.winfo_y() + hint.winfo_height() > age.winfo_y()
             or not label.winfo_viewable()
             or hint.winfo_rooty() < app.view.winfo_rooty()
