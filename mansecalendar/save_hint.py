@@ -1,4 +1,4 @@
-"""Windows-only note under the calculated chart. No application state or actions."""
+"""Shared Windows and macOS tip below the calculated chart. No storage or actions."""
 import tkinter as tk
 from tkinter import font
 
@@ -21,6 +21,10 @@ class SaveHint(tk.Canvas):
         self.label.tag_configure("browse", foreground="#FFDF73")
         self.label.insert("end", before, (), title, "browse", after, ())
         self.label.configure(state="disabled")
+        if self.tk.call("tk", "windowingsystem") == "aqua":
+            # The Text widget only supplies wrapping and color. Leave Aqua
+            # gestures and shortcuts to the page, as for a static label.
+            self.label.bindtags(tuple(t for t in self.label.bindtags() if t != "Text"))
         self.label.place(x=self.left, rely=0.5, anchor="w", relwidth=1,
                          width=-self.left - round(12 * self.unit))
         self.label.bind("<Configure>", self._wrap)

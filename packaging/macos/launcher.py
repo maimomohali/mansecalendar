@@ -12,6 +12,37 @@ def report_error(*_args):
     messagebox.showerror("모모의 만세력", "요청을 처리하지 못했습니다. 앱을 다시 시작해 주세요.")
 
 
+def check_hint(app):
+    """Inspect the actual widgets in the installed Aqua app, without screen capture."""
+    from mansecalendar.save_hint import SaveHint
+
+    app.view.yview_moveto(1)
+    app.root.update()
+    widgets = app.charts.winfo_children()
+    hint, = (w for w in widgets if isinstance(w, SaveHint))
+    age, = (w for w in widgets if w.winfo_class() == "TLabel"
+            and str(w.cget("text")).startswith("시작 만 나이는"))
+    label = hint.label
+    if (app.luck.winfo_y() + app.luck.winfo_height() > hint.winfo_y()
+            or hint.winfo_y() + hint.winfo_height() > age.winfo_y()
+            or not label.winfo_viewable()
+            or hint.winfo_rooty() < app.view.winfo_rooty()
+            or hint.winfo_rooty() + hint.winfo_height() > app.view.winfo_rooty() + app.view.winfo_height()
+            or label.yview() != (0.0, 1.0) or not label.bbox("end-2c")):
+        raise RuntimeError("Chart tip misplaced or clipped.")
+    if (label.get("1.0", "end-1c") !=
+            "명식을 저장한 뒤 ‘저장된 만세력 조회’에서 열면 대운별 세운과 절운을 비교할 수 있습니다."
+            or label.get(*label.tag_ranges("browse")) != "‘저장된 만세력 조회’"
+            or label.tag_cget("browse", "foreground") != "#FFDF73"
+            or label.cget("bg") != "#163455" or label.cget("fg") != "white"
+            or hint.face.actual("weight") != "bold"):
+        raise RuntimeError("Incorrect chart tip text or styling.")
+    if (str(label.cget("state")) != "disabled" or label.tk.getboolean(label.cget("takefocus"))
+            or label.tk.call(label, "tag", "bind", "browse", "<Button-1>")
+            or app.luck.on_select is not None):
+        raise RuntimeError("Unexpected chart tip action.")
+
+
 def smoke():
     # Even if launched by hand or LaunchServices drops the caller's environment,
     # create a new home before importing the app. Never open the user's data.
@@ -57,6 +88,7 @@ def smoke():
             if (app.busy or "甲子" not in report or "庚午" not in report or "not_requested" not in report
                     or not app.natal or not app.luck or records.path.parent.exists()):
                 raise RuntimeError("Offline calculation failed.")
+            check_hint(app)
         finally:
             app.close()
     os.write(1, b"MOMO_OFFLINE_OK\n")
